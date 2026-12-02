@@ -1,0 +1,44 @@
+[package]
+name = "pinch"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ab_glyph = "0.2.32"
+arboard = { version = "3.7.0" }
+chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+global-hotkey = { version = "0.10.0" }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+memmap2 = "0.9.12"
+serde = { version = "1", features = ["derive"] }
+softbuffer = { version = "0.4.8" }
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
+toml = "1"
+toml_edit = "0.25.21"
+tray-icon = { version = "0.27.0" }
+winit = { version = "0.30" }
+xcap = { version = "0.9.11" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSView", "NSWindow", "NSGraphics", "NSRunningApplication"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFDictionary", "CFNumber", "CFString"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGEvent", "CGEventTypes", "CGGeometry", "CGWindow", "CGRemoteOperation"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSDictionary", "NSError", "NSString"] }
+objc2-vision = { version = "0.3", default-features = false, features = ["std", "VNObservation", "VNRecognizeTextRequest", "VNRequest", "VNRequestHandler"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = 3
+
+# Keep debug builds usable: per-frame pixel work is slow without optimisation.
+# Dependencies keep only line tables, enough for panic locations, so the build
+# cache doesn't balloon with full debug info for every crate.
+[profile.dev.package."*"]
+opt-level = 3
+debug = "line-tables-only"
+
+[profile.dev]
+opt-level = 1
