@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # One-time: create a self-signed code signing identity in the login keychain.
 # Signing every build with the same certificate keeps the app's designated
-# requirement stable, so macOS keeps the Screen Recording grant across
-# rebuilds. Ad-hoc signatures tie the grant to the binary hash instead.
+# requirement stable, so macOS keeps Screen Recording grants
+# across rebuilds. Ad-hoc signatures tie grants to the binary hash instead.
 set -euo pipefail
 
 IDENTITY="${SIGN_IDENTITY:-Pinch Local Signing}"

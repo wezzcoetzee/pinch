@@ -1,23 +1,26 @@
 #!/usr/bin/env bash
 # Usage: release.sh [version]
-# Builds and signs Pinch.app via bundle.sh, then packages it as
-# dist/Pinch-<version>.zip and dist/Pinch-<version>.dmg. The version defaults
-# to the one in Cargo.toml; the release workflow passes the tag without its v.
+# Builds dist/Pinch.app, dist/Pinch-<version>.zip and dist/Pinch-<version>.dmg (with an
+# Applications shortcut to drag onto). The release workflow passes the tag without its leading v;
+# the version defaults to Info.plist's.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${1:-$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/Cargo.toml" | head -n 1)}"
 APP_NAME="Pinch"
+VERSION="${1:-$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$ROOT/Resources/Info.plist")}"
 DIST="$ROOT/dist"
 
-APP="$ROOT/target/release/$APP_NAME.app"
-
-VERSION="$VERSION" "$ROOT/scripts/bundle.sh"
-
+# Assemble and sign outside the repo: file providers (iCloud Drive, Dropbox) attach xattrs that
+# can't be stripped, and codesign rejects them ("resource fork … detritus not allowed").
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
+APP="$WORK/$APP_NAME.app"
+
+"$ROOT/scripts/bundle.sh" release "$APP" "$VERSION"
 
 mkdir -p "$DIST"
+rm -rf "$DIST/$APP_NAME.app"
+ditto "$APP" "$DIST/$APP_NAME.app"
 
 echo "▸ Zipping…"
 ZIP="$DIST/$APP_NAME-$VERSION.zip"
