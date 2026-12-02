@@ -1,41 +1,42 @@
-#!/bin/sh
-# Builds target/release/Pinch.app: the release binary, its icon and Info.plist,
-# signed by sign.sh so macOS can attach the Screen Recording permission to it.
-# VERSION overrides the version from Cargo.toml (release.sh passes the tag).
-set -eu
-cd "$(dirname "$0")/.."
+#!/bin/bash
+# Usage: bundle.sh [release|debug] [app-dir] [version]
+# Builds Pinch.app (build/Pinch.app by default): the binary, Resources/Info.plist and the icon,
+# signed by sign.sh. A version, when given, overrides the one in Info.plist; release.sh passes it.
+set -euo pipefail
 
-version=${VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)}
-app=target/release/Pinch.app
-iconset=target/release/Pinch.iconset
+CONFIG="${1:-release}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+APP_NAME="Pinch"
+APP_DIR="${2:-$ROOT/build/$APP_NAME.app}"
+VERSION="${3:-}"
+PLIST="$ROOT/Resources/Info.plist"
+EXECUTABLE="$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$PLIST")"
+MIN_MACOS="$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$PLIST")"
 
-cargo build --release
-cargo run --release --quiet --example icon -- "$iconset"
+echo "▸ Building ($CONFIG)…"
+swift build -c "$CONFIG" --package-path "$ROOT"
 
-rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp target/release/pinch "$app/Contents/MacOS/pinch"
-iconutil --convert icns "$iconset" --output "$app/Contents/Resources/Pinch.icns"
+BIN_PATH="$(swift build -c "$CONFIG" --package-path "$ROOT" --show-bin-path)/$EXECUTABLE"
 
-cat > "$app/Contents/Info.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>CFBundleName</key><string>Pinch</string>
-    <key>CFBundleDisplayName</key><string>Pinch</string>
-    <key>CFBundleIdentifier</key><string>app.pinch.Pinch</string>
-    <key>CFBundleExecutable</key><string>pinch</string>
-    <key>CFBundleIconFile</key><string>Pinch</string>
-    <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>$version</string>
-    <key>CFBundleVersion</key><string>$version</string>
-    <key>LSMinimumSystemVersion</key><string>11.0</string>
-    <key>LSUIElement</key><true/>
-    <key>NSHighResolutionCapable</key><true/>
-</dict>
-</plist>
-PLIST
+echo "▸ Assembling $APP_NAME.app…"
+rm -rf "$APP_DIR"
+mkdir -p "$APP_DIR/Contents/MacOS"
+mkdir -p "$APP_DIR/Contents/Resources"
 
-./scripts/sign.sh "$app"
-echo "$app"
+# SwiftPM links without telling ld the SDK, so the binary records the deployment target as its
+# SDK version and AppKit draws its older compatibility look. Stamping the real SDK version fixes it.
+SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version)"
+vtool -set-build-version macos "$MIN_MACOS" "$SDK_VERSION" -replace \
+    -output "$APP_DIR/Contents/MacOS/$EXECUTABLE" "$BIN_PATH"
+cp "$PLIST" "$APP_DIR/Contents/Info.plist"
+cp "$ROOT/Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
+
+if [[ -n "$VERSION" ]]; then
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP_DIR/Contents/Info.plist"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$APP_DIR/Contents/Info.plist"
+fi
+
+"$ROOT/scripts/sign.sh" "$APP_DIR"
+
+echo "✓ Built $APP_DIR"
+echo "  Run:  open \"$APP_DIR\""

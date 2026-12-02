@@ -1,4 +1,9 @@
-/target
-/dist
+# Build output (swift build, bundle.sh, release.sh, screenshots.sh)
+.build/
+build/
+dist/
+.swiftpm/
+
+# Local tooling state
 .DS_Store
 .impeccable/
