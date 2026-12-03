@@ -19,6 +19,11 @@ public struct Shortcut: Hashable, Sendable {
             (.control, "⌃", "ctrl"), (.option, "⌥", "alt"), (.shift, "⇧", "shift"), (.command, "⌘", "cmd"),
         ]
 
+        /// The way macOS menus show them, e.g. `⌃⇧`.
+        public var display: String {
+            Self.symbols.filter { contains($0.0) }.map(\.symbol).joined()
+        }
+
         var carbon: UInt32 {
             var flags = 0
             if contains(.control) { flags |= controlKey }
@@ -86,9 +91,7 @@ public struct Shortcut: Hashable, Sendable {
     }
 
     /// The way macOS menus show it, e.g. `⌃⇧1`.
-    public var display: String {
-        (Modifiers.symbols.filter { modifiers.contains($0.0) }.map(\.symbol) + [key.name]).joined()
-    }
+    public var display: String { modifiers.display + key.name }
 
     private static let modifierNames: [String: Modifiers] = [
         "CONTROL": .control, "CTRL": .control,
@@ -173,6 +176,19 @@ public struct Shortcut: Hashable, Sendable {
     }()
 }
 
+extension Shortcut.Key {
+    /// The key at Carbon virtual key code `code` (an `NSEvent`'s `keyCode`), under
+    /// its config-file name. Nil for keys a shortcut can't use.
+    public init?(code: UInt32) {
+        guard let key = Shortcut.byCode[code] else { return nil }
+        self = key
+    }
+}
+
+extension Shortcut {
+    fileprivate static let byCode: [UInt32: Key] = Dictionary(keys.values.map { ($0.code, $0) }) { first, _ in first }
+}
+
 // MARK: - Binding
 
 /// An action and the shortcut that runs it.
@@ -230,7 +246,9 @@ extension HotKeyBackend {
 }
 
 /// Global shortcuts, claimed exclusively so one held by another app is reported
-/// as taken rather than shared. Make one per app: it lives as long as the process.
+/// as taken rather than shared. A key held only by a switched-off macOS shortcut
+/// is shared instead (see `SystemShortcut`). Make one per app: it lives as long
+/// as the process.
 @MainActor
 public final class HotKeys {
     /// Shortcuts that are live.
@@ -280,6 +298,14 @@ public final class HotKeys {
         }
     }
 
+    /// Lets go of every shortcut while keeping `registered` and `taken` as they
+    /// are, so Settings can record keys Pinch itself holds. `register` or
+    /// `reload` claims them again.
+    public func pause() {
+        backend.unregisterAll()
+        actions = [:]
+    }
+
     /// Reads the config file and registers what it asks for. Returns what went
     /// wrong, in a few words each: the file's own problem first, as it explains
     /// the ones after it.
@@ -292,10 +318,51 @@ public final class HotKeys {
     }
 }
 
+// MARK: - macOS's own shortcuts
+
+/// One of macOS's own shortcuts, as `CopySymbolicHotKeys` lists them. That
+/// includes ones System Settings hides: on a Mac with two desktops, the
+/// switched-off "Switch to Desktop 1" and "2" still hold ⌃1 and ⌃2, which blocks
+/// an exclusive claim even though pressing them does nothing.
+struct SystemShortcut: Equatable {
+    let code: UInt32
+    /// Carbon modifier flags.
+    let modifiers: UInt32
+    let enabled: Bool
+
+    private static let modifierMask = UInt32(cmdKey | shiftKey | optionKey | controlKey)
+
+    static func all() -> [SystemShortcut] {
+        var list: Unmanaged<CFArray>?
+        guard CopySymbolicHotKeys(&list) == noErr, let entries = list?.takeRetainedValue() as? [[String: Any]] else {
+            return []
+        }
+        return entries.compactMap { entry in
+            guard let code = entry[kHISymbolicHotKeyCode as String] as? Int,
+                let modifiers = entry[kHISymbolicHotKeyModifiers as String] as? Int
+            else { return nil }
+            return SystemShortcut(
+                code: UInt32(code), modifiers: UInt32(modifiers),
+                enabled: entry[kHISymbolicHotKeyEnabled as String] as? Bool ?? true)
+        }
+    }
+
+    /// True when a switched-off macOS shortcut uses `shortcut` and no switched-on
+    /// one does, so sharing the key with macOS takes nothing away from it. An app
+    /// holding the key isn't listed here, so it's still reported as taken.
+    static func onlyDormant(holding shortcut: Shortcut, in list: [SystemShortcut]) -> Bool {
+        let matches = list.filter {
+            $0.code == shortcut.key.code && $0.modifiers & modifierMask == shortcut.modifiers.carbon
+        }
+        return !matches.isEmpty && matches.allSatisfy { !$0.enabled }
+    }
+}
+
 // MARK: - Carbon
 
-/// `RegisterEventHotKey` with `kEventHotKeyExclusive`. It needs no Accessibility
-/// permission, and its events arrive on the main thread's run loop.
+/// `RegisterEventHotKey` with `kEventHotKeyExclusive`, falling back to a shared
+/// claim when only a switched-off macOS shortcut holds the key. It needs no
+/// Accessibility permission, and its events arrive on the main thread's run loop.
 @MainActor
 private final class CarbonBackend: HotKeyBackend {
     var onPress: (@MainActor (UInt32) -> Void)?
@@ -307,11 +374,17 @@ private final class CarbonBackend: HotKeyBackend {
     func start() -> Bool { installHandler() }
 
     func register(_ shortcut: Shortcut, id: UInt32) -> Bool {
+        if claim(shortcut, id: id, exclusive: true) { return true }
+        return SystemShortcut.onlyDormant(holding: shortcut, in: SystemShortcut.all())
+            && claim(shortcut, id: id, exclusive: false)
+    }
+
+    private func claim(_ shortcut: Shortcut, id: UInt32, exclusive: Bool) -> Bool {
         var ref: EventHotKeyRef?
         let status = RegisterEventHotKey(
             shortcut.key.code, shortcut.modifiers.carbon,
             EventHotKeyID(signature: signature, id: id),
-            GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &ref)
+            GetApplicationEventTarget(), OptionBits(exclusive ? kEventHotKeyExclusive : 0), &ref)
         guard status == noErr, let ref else { return false }
         refs.append(ref)
         return true

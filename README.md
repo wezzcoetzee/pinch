@@ -19,10 +19,10 @@ A lightweight macOS menu bar app for capturing the screen, marking it up and pin
 - **Mark up:** rectangles, ovals, arrows, pen, highlighter, mosaic, numbered steps and text, with undo
 - **Pin:** float a capture, the clipboard's image or text, or a `#RRGGBB` colour above every window and Space; zoom, fade, rotate and lock it
 - **Copy text from anything:** ⇧T reads the text in a selection or a pin, on your Mac with Apple's Vision framework
-- **Your shortcuts:** every action can be rebound in a small TOML file, and setup warns when another app holds one
+- **Your shortcuts:** record any shortcut in Settings, which warns when another app holds one. They're kept in a small TOML file you can also edit by hand
 - **Light:** plain AppKit and Core Animation, with no web view and no dependencies. Nothing animates while idle, and screenshots are freed as soon as a capture closes
 
-The [guide](docs/guide.md) covers every key, the pins, the menu, the config file and how it is built.
+The [guide](docs/guide.md) covers every key, the pins, the menu, Settings, the config file and how it is built.
 
 ## Install
 
@@ -34,7 +34,7 @@ The app is not notarized, so the first launch shows "Apple could not verify Pinc
 xattr -dr com.apple.quarantine /Applications/Pinch.app
 ```
 
-The first launch opens **Set Up Pinch**, which asks for Screen Recording (without it captures show only your wallpaper) and checks your shortcuts. Turn on **Launch at Login** from the menu bar icon. New menu bar items appear on the far left, which can be behind the notch; ⌘-drag it where you want it.
+The first launch opens **Set Up Pinch**, which asks for Screen Recording (without it captures show only your wallpaper) and checks your shortcuts. Turn on **Launch at Login** in **Settings…** from the menu bar icon. New menu bar items appear on the far left, which can be behind the notch; ⌘-drag it where you want it.
 
 ## Shortcuts
 
@@ -45,7 +45,7 @@ The first launch opens **Set Up Pinch**, which asks for Screen Recording (withou
 | ⌃2 | Pin the clipboard (an image, text, or a `#RRGGBB` colour) |
 | ⌃3 | Restore the last closed pin |
 
-While capturing: **R O A D H M N T** pick a tool, **Return** copies, **⌘S** saves to the Desktop, **P** pins, **⇧T** copies the text, **Esc** backs out. The toolbar shows each tool's key, and the [guide](docs/guide.md#capturing) lists the rest. Change any shortcut with **Edit Shortcuts…** in the menu ([config format](docs/guide.md#shortcuts-config)).
+While capturing: **R O A D H M N T** pick a tool, **Return** copies, **⌘S** saves to the Desktop, **P** pins, **⇧T** copies the text, **Esc** backs out. The toolbar shows each tool's key, and the [guide](docs/guide.md#capturing) lists the rest. Change any shortcut in **Settings…** from the menu ([how](docs/guide.md#settings)).
 
 ## Build
 

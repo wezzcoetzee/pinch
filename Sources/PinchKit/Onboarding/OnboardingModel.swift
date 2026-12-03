@@ -82,7 +82,8 @@ public enum Onboarding {
         case openSettings
         case restart
         case useAlternatives
-        case editShortcuts
+        /// Opens Pinch's Settings window, where shortcuts are recorded.
+        case changeShortcuts
         /// The window regained focus, so the status may be stale.
         case refresh
         /// Setup is complete; don't show it again.
@@ -121,7 +122,7 @@ extension Onboarding {
 
 extension Onboarding {
     /// ⌃1 becomes ⌥1: the same key, with Option in place of Control. Nil for a
-    /// shortcut without ⌃, which has nothing to swap; Edit Shortcuts is its way out.
+    /// shortcut without ⌃, which has nothing to swap; Settings is its way out.
     public static func alternative(to shortcut: Shortcut) -> Shortcut? {
         guard shortcut.modifiers.contains(.control) else { return nil }
         return Shortcut(modifiers: shortcut.modifiers.subtracting(.control).union(.option), key: shortcut.key)
@@ -371,7 +372,7 @@ extension Onboarding {
                 return Page(
                     title: "Your shortcuts",
                     body: allShortcutsOK
-                        ? "These work in any app. Edit Shortcuts… changes them any time."
+                        ? "These work in any app. Settings… in the menu changes them any time."
                         : "Some of these already belong to another app, so pressing them reaches it instead of "
                             + "Pinch. PixPin, for one, uses the same defaults.",
                     rows: status.shortcuts.prefix(shownShortcuts).map {
@@ -380,16 +381,16 @@ extension Onboarding {
                             detail: $0.ok ? nil : "In use by another app", keys: $0.keys)
                     },
                     callout: hiddenShortcuts > 0
-                        ? "\(hiddenShortcuts) more shortcuts are listed in config.toml. Edit Shortcuts… opens it." : nil,
+                        ? "\(hiddenShortcuts) more shortcuts are in Settings… in the menu." : nil,
                     buttons: allShortcutsOK
                         ? [
-                            Button("Edit Shortcuts…", .secondary, .choice(.editShortcuts)),
+                            Button("Change Shortcuts…", .secondary, .choice(.changeShortcuts)),
                             Button("Continue", .primary, .next),
                         ]
                         // Without ⌃ keys to swap, editing is the only fix, so it leads.
                         : [
                             Button("Skip", .plain, .next),
-                            Button("Edit Shortcuts…", alternatives == nil ? .primary : .secondary, .choice(.editShortcuts)),
+                            Button("Change Shortcuts…", alternatives == nil ? .primary : .secondary, .choice(.changeShortcuts)),
                         ] + (alternatives.map { [Button($0, .primary, .choice(.useAlternatives))] } ?? []))
 
             case .tryIt:
@@ -455,22 +456,24 @@ extension Onboarding {
 
     typealias Placed = (frame: IRect, target: Target)
 
-    /// The button under `at`.
-    static func buttonAt(_ buttons: [Placed], _ at: Px?) -> Target? {
+    // Generic over the target so the Settings window's buttons work the same way.
+
+    /// The button under `at`; the first one listed wins where they overlap.
+    static func buttonAt<T: Equatable>(_ buttons: [(frame: IRect, target: T)], _ at: Px?) -> T? {
         guard let at else { return nil }
         return buttons.first { $0.frame.contains(at) }?.target
     }
 
     /// Where hover shows. While a button is held only it lights up, so sliding off
     /// it shows that releasing will do nothing.
-    static func litCursor(_ buttons: [Placed], cursor: Px?, armed: Target?) -> Px? {
+    static func litCursor<T: Equatable>(_ buttons: [(frame: IRect, target: T)], cursor: Px?, armed: T?) -> Px? {
         guard let cursor else { return nil }
         guard let armed else { return cursor }
         return buttonAt(buttons, cursor) == armed ? cursor : nil
     }
 
     /// The target a release acts on: the armed button, if the pointer is still over it.
-    static func releasedOn(_ buttons: [Placed], cursor: Px?, armed: Target?) -> Target? {
+    static func releasedOn<T: Equatable>(_ buttons: [(frame: IRect, target: T)], cursor: Px?, armed: T?) -> T? {
         guard let armed, buttonAt(buttons, cursor) == armed else { return nil }
         return armed
     }

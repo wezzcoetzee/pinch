@@ -951,15 +951,23 @@ private func bytes(of image: CGImage) throws -> [UInt8] {
         #expect(scene.cropBuilds == 1)
         #expect(try bytes(of: try #require(scene.exportImage())) == exported, "export ignores the cache")
 
-        // A shape in progress is drawn over a copy; the cache stays as it was.
+        // A shape in progress is a patch of its own over the cached picture, which stays as it was.
         scene.onMove(0, Px(120, 100))
         _ = scene.onPress(0)
         scene.onMove(0, Px(200, 160))
-        let drawing = try bytes(of: try #require(scene.markupImage(screen: 0)))
+        #expect(try bytes(of: try #require(scene.markupImage(screen: 0))) == exported)
+        let exportedDrawing = try #require(scene.exportImage())
+        let drawing = try bytes(of: exportedDrawing)
         #expect(drawing != exported)
-        #expect(drawing == (try bytes(of: try #require(scene.exportImage()))), "the same as the export")
+        let live = try #require(scene.liveShape(screen: 0))
+        let sel = try #require(scene.selection?.rect)
+        #expect(live.rect.w < sel.w || live.rect.h < sel.h, "only the part the shape can touch")
+        let underPatch = try #require(exportedDrawing.cropping(to: CGRect(
+            x: live.rect.x - sel.x, y: live.rect.y - sel.y, width: live.rect.w, height: live.rect.h)))
+        #expect(try bytes(of: live.image) == (try bytes(of: underPatch)), "the same as the export there")
         #expect(scene.cropBuilds == 1)
         _ = scene.onRelease()
+        #expect(scene.liveShape(screen: 0) == nil)
         let twoShapes = try bytes(of: try #require(scene.exportImage()))
         #expect(twoShapes == drawing)
         _ = scene.markupImage(screen: 0)
@@ -1024,6 +1032,7 @@ private func bytes(of image: CGImage) throws -> [UInt8] {
         _ = character(scene, "t")
         pressAt(scene, Px(300, 200))
         typeText(scene, "Pinch")
+        _ = press(scene, .enter)
 
         let drawn = try #require(scene.markupImage(screen: 0))
         #expect(drawn.width == 400 && drawn.height == 300)

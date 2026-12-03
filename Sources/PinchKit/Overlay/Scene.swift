@@ -178,7 +178,7 @@ public struct Screen {
     /// `frames` are global window frames; `visible` is the monitor's free area in global points
     /// (`Capture.visibleFrame`). nil for an empty image.
     public init?(shot: Shot, frames: [Frame], visible: Frame?) {
-        guard let pixels = Pixels(shot.image) else { return nil }
+        guard let pixels = shot.pixels else { return nil }
         let bounds = IRect(0, 0, pixels.width, pixels.height)
         let (origin, scale) = (shot.monitor.origin, shot.scale)
         self.pixels = pixels
@@ -308,7 +308,7 @@ public enum Exit: Equatable, Sendable {
 }
 
 /// What the window layer draws for one screen. These are the decisions made
-/// before drawing (layer order: dimmed base, `markupImage`, highlight outline, label +
+/// before drawing (layer order: dimmed base, `markupImage`, `liveShape`, highlight outline, label +
 /// handles + toolbar, pill, loupe).
 public struct ScreenView {
     /// The selection on this screen.
@@ -317,7 +317,7 @@ public struct ScreenView {
     public var hover: IRect?
     /// `selection ?? hover`: undimmed, outlined in accent over a dark line.
     public var highlight: IRect? { selection ?? hover }
-    /// Annotations or a shape in progress exist, so draw `Scene.markupImage` over the selection.
+    /// Annotations or a shape in progress exist, so draw `Scene.markupImage` and `Scene.liveShape` over the selection.
     public var markedUp: Bool
     /// The toolbar's buttons, empty while there is no idle selection here.
     public var toolbar: [Toolbar.Placement]
@@ -431,8 +431,6 @@ public final class Scene {
         var revision: UInt64
     }
     private var crop: (key: CropKey, context: CGContext)?
-    /// `crop` with the shape in progress drawn on top, reused between calls.
-    private var scratch: CGContext?
     /// How many times a crop was composed from scratch, for tests of the cache.
     private(set) var cropBuilds = 0
     var hasCachedCrop: Bool { crop != nil }
@@ -1089,36 +1087,49 @@ public final class Scene {
         )
     }
 
-    /// The selection's pixels with the committed shapes and the shape in progress drawn
-    /// (caret while typing), selection-sized; nil while there is no markup or no selection
-    /// on `screen`. Cached per screen, selection and markup revision so a repaint doesn't
-    /// rebuild it; matches the export except for the caret.
+    /// The selection's pixels with the committed shapes drawn, selection-sized; nil while
+    /// nothing is committed or there is no selection on `screen`. Cached per screen,
+    /// selection and markup revision, so a repaint doesn't rebuild it. The shape in
+    /// progress is not in it: see `liveShape`.
     public func markupImage(screen: Int) -> CGImage? {
-        guard !annotations.isEmpty || current != nil else {
+        guard !annotations.isEmpty else {
             crop = nil
-            scratch = nil
             return nil
         }
         guard let sel = selection, sel.screen == screen, !sel.rect.isEmpty else { return nil }
-        let (w, h) = (sel.rect.w, sel.rect.h)
-        let key = CropKey(screen: screen, rect: sel.rect, revision: annotations.revision)
+        return cachedCrop(screen, sel.rect)?.makeImage()
+    }
+
+    /// The shape in progress (caret while typing) over what lies under it, cut to the part
+    /// of the selection it can touch, and where that part is in screen pixels; nil with no
+    /// shape in progress on `screen`. A move repaints this patch, not the whole selection.
+    public func liveShape(screen: Int) -> (image: CGImage, rect: IRect)? {
+        guard let shape = current, let sel = selection, sel.screen == screen else { return nil }
+        let area = shape.bounds().intersect(sel.rect)
+        guard !area.isEmpty, let context = PixelContext.make(width: area.w, height: area.h) else { return nil }
+        if annotations.isEmpty {
+            screens[screen].pixels.draw(area, into: context)
+        } else {
+            guard let base = cachedCrop(screen, sel.rect)?.data, let to = context.data,
+                  let stride = crop?.context.bytesPerRow else { return nil }
+            let from = base + (area.y - sel.rect.y) * stride + (area.x - sel.rect.x) * 4
+            for row in 0..<area.h {
+                memcpy(to + row * context.bytesPerRow, from + row * stride, area.w * 4)
+            }
+        }
+        shape.draw(into: context, origin: CGPoint(x: area.x, y: area.y), caret: typing != nil)
+        return context.makeImage().map { ($0, area) }
+    }
+
+    /// The committed markup over `rect`, composed once per screen, rectangle and revision.
+    private func cachedCrop(_ screen: Int, _ rect: IRect) -> CGContext? {
+        let key = CropKey(screen: screen, rect: rect, revision: annotations.revision)
         if crop?.key != key {
-            guard let context = compose(screen, sel.rect) else { return nil }
+            guard let context = compose(screen, rect) else { return nil }
             crop = (key, context)
             cropBuilds += 1
         }
-        guard let base = crop?.context else { return nil }
-        guard let shape = current else {
-            scratch = nil
-            return base.makeImage()
-        }
-        if scratch?.width != w || scratch?.height != h { scratch = PixelContext.make(width: w, height: h) }
-        guard let scratch, let from = base.data, let to = scratch.data else { return nil }
-        for row in 0..<h {
-            memcpy(to + row * scratch.bytesPerRow, from + row * base.bytesPerRow, w * 4)
-        }
-        shape.draw(into: scratch, origin: CGPoint(x: sel.rect.x, y: sel.rect.y), caret: typing != nil)
-        return scratch.makeImage()
+        return crop?.context
     }
 
     /// The pointer for `p` on `screen`.

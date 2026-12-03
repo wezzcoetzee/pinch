@@ -15,11 +15,16 @@ public struct Shot: @unchecked Sendable {
     /// The display's frame in global points.
     public var monitor: Frame
     /// The display's pixels, at its backing resolution (so `image.width` / `monitor.width` is the scale).
-    public var image: CGImage
+    public let image: CGImage
+    /// `image` redrawn as the overlay reads it; nil for an empty image. Made here, so a
+    /// capture converts each display on its own worker rather than on the main thread
+    /// while the overlay opens.
+    public let pixels: Pixels?
 
     public init(monitor: Frame, image: CGImage) {
         self.monitor = monitor
         self.image = image
+        pixels = Pixels(image)
     }
 
     /// Backing scale: image pixels per point.

@@ -89,7 +89,7 @@ import Testing
 // MARK: - Scenes
 
 extension ScreenshotCatalog {
-    static var scenes: [Scene] { overlayScenes + pinScenes + hudScenes + setupScenes + iconScenes }
+    static var scenes: [Scene] { overlayScenes + pinScenes + hudScenes + setupScenes + settingsScenes + iconScenes }
 
     /// The capture overlay's states, each as the crop where the detail is, with the whole screen beside it.
     static var overlayScenes: [Scene] {
@@ -134,6 +134,12 @@ extension ScreenshotCatalog {
             })
         }
         return scenes
+    }
+
+    static var settingsScenes: [Scene] {
+        ChromePreview.settingsStates.map { state in
+            Scene("Settings window", state.name, state.caption) { _ in try ChromePreview.settings(state, scale: 2) }
+        }
     }
 
     static var iconScenes: [Scene] = [

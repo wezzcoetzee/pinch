@@ -3,7 +3,8 @@ import CoreGraphics
 /// A pixel loupe beside the cursor with its coordinates and colour. The grid fills a dark
 /// rounded frame of fixed width, its corners concentric with the frame's and its white edge
 /// reading on white content, and the crosshair is edged in black or white per cell, so it
-/// reads on dark, light and blue content alike.///
+/// reads on dark, light and blue content alike.
+///
 /// Measurements are in points; the frame's width comes from them and the widest values it
 /// can show (see `columns`).
 enum Loupe {
@@ -70,11 +71,15 @@ enum Loupe {
         return IRect(x, y, w, h)
     }
 
-    /// Draws the loupe for the cursor at `center` into `frame` (see `frame(center:...)`),
-    /// sampling `pixels`. Whatever lies outside the screen reads as black.
+    /// Draws the loupe for the cursor at `center` into `frame`, sampling `pixels`. Whatever
+    /// lies outside the screen reads as black. `context` is a `PixelContext.make` bitmap
+    /// with no further transform, and `frame` is in its pixels: the grid is written
+    /// straight into its bytes, as a few thousand Core Graphics fills per move cost more
+    /// than the rest of the overlay.
     static func draw(
         into context: CGContext, pixels: Pixels, center: Px, frame: IRect, columns cols: Int, scale: CGFloat
     ) {
+        guard let bitmap = PixelBuffer(context) else { return }
         let ui = { (points: CGFloat) in Toolbar.ui(points, scale) }
         let (cell, pad, edge) = (ui(Self.cell), ui(Self.pad), Chrome.hairline(scale: scale))
         let (width, height) = (cols * cell, rows * cell)
@@ -103,9 +108,9 @@ enum Loupe {
             for col in 0..<cols {
                 let (r, color) = (cellAt(col, row), sample(col, row))
                 let line = Ink.isLight(color) ? 0 : Ink.white
-                Chrome.fill(context, r, color: color)
-                tint(context, IRect(r.right - 1, r.y, 1, cell), line, alpha: gridLine)
-                tint(context, IRect(r.x, r.bottom - 1, cell, 1), line, alpha: gridLine)
+                bitmap.fill(r, color)
+                bitmap.tint(IRect(r.right - 1, r.y, 1, cell), line, alpha: gridLine)
+                bitmap.tint(IRect(r.x, r.bottom - 1, cell, 1), line, alpha: gridLine)
             }
         }
         // The crosshair: a tint, with a 1 px line along both sides of each cell in
@@ -116,17 +121,17 @@ enum Loupe {
         for (col, row, alongX) in alongRow + alongCol {
             let r = cellAt(col, row)
             let line = Ink.isLight(sample(col, row)) ? 0 : Ink.white
-            tint(context, r, Chrome.accent, alpha: crosshairTint)
+            bitmap.tint(r, Chrome.accent, alpha: crosshairTint)
             let sides = alongX
                 ? (IRect(r.x, r.y, cell, 1), IRect(r.x, r.bottom - 1, cell, 1))
                 : (IRect(r.x, r.y, 1, cell), IRect(r.right - 1, r.y, 1, cell))
-            Chrome.fill(context, sides.0, color: line)
-            Chrome.fill(context, sides.1, color: line)
+            bitmap.fill(sides.0, line)
+            bitmap.fill(sides.1, line)
         }
         let centre = cellAt(midCol, midRow)
         Chrome.outline(context, centre.inset(-edge), thickness: edge, color: Chrome.panel)
         Chrome.outline(context, centre, thickness: edge, color: Ink.white)
-        roundCorners(context, grid: grid, radius: radius, edge: edge)
+        roundCorners(bitmap, grid: grid, radius: radius, edge: edge)
 
         let (hexRow, rgbRow) = (grid.bottom + ui(6), grid.bottom + ui(24))
         // Two rings, a dark one against the colour and a light one outside it, so a
@@ -160,20 +165,10 @@ enum Loupe {
             color: Chrome.hint, in: context)
     }
 
-    /// `color` over what is there at `alpha` (0-255).
-    private static func tint(_ context: CGContext, _ r: IRect, _ color: UInt32, alpha: Int) {
-        guard !r.isEmpty else { return }
-        let c = Ink.channels(color)
-        context.setFillColor(CGColor(
-            srgbRed: CGFloat(c.r) / 255, green: CGFloat(c.g) / 255, blue: CGFloat(c.b) / 255,
-            alpha: CGFloat(alpha) / 255))
-        context.fill(r.cgRect)
-    }
-
     /// Rounds the corners of `grid`, which was painted square over a white edge plate
     /// rounded to `radius + edge`: pixels outside the inner arc go back to the edge colour
     /// and those outside the outer arc to the panel's, both anti-aliased.
-    static func roundCorners(_ context: CGContext, grid: IRect, radius: Int, edge: Int) {
+    static func roundCorners(_ bitmap: PixelBuffer, grid: IRect, radius: Int, edge: Int) {
         let r = CGFloat(radius)
         for dy in 0..<radius {
             for dx in 0..<radius {
@@ -189,8 +184,8 @@ enum Loupe {
                     (grid.right - 1 - dx, grid.bottom - 1 - dy),
                 ] {
                     let pixel = IRect(x, y, 1, 1)
-                    tint(context, pixel, Ink.white, alpha: edgeAlpha)
-                    tint(context, pixel, Chrome.panel, alpha: panelAlpha)
+                    bitmap.tint(pixel, Ink.white, alpha: edgeAlpha)
+                    bitmap.tint(pixel, Chrome.panel, alpha: panelAlpha)
                 }
             }
         }

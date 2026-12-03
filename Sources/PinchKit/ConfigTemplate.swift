@@ -1,9 +1,9 @@
 extension Config {
-    /// What "Edit Shortcuts…" writes the first time, so there is something to edit.
+    /// What Settings writes the first time it changes a shortcut, or opens the file.
     public static var template: String {
         var out = """
-            # Pinch global shortcuts. After saving, choose "Reload Shortcuts" from the
-            # menu bar icon.
+            # Pinch global shortcuts. Settings… in the menu bar menu changes them for you.
+            # After editing this file by hand, open Settings… again to load it.
             #
             # Modifiers: ctrl, shift, alt (option), cmd. Keys: letters, digits, F1-F12,
             # space, and names like Backquote or Minus. "" turns a shortcut off.

@@ -65,7 +65,7 @@ extension Onboarding {
         }
 
         /// Points to pixels, rounded.
-        private static func ui(_ points: CGFloat, _ scale: CGFloat) -> Int { Int((points * scale).rounded()) }
+        static func ui(_ points: CGFloat, _ scale: CGFloat) -> Int { Int((points * scale).rounded()) }
 
         private mutating func place(_ step: Step, _ page: Page, scale: CGFloat, hover: Px?) {
             func ui(_ points: CGFloat) -> Int { Self.ui(points, scale) }
@@ -168,9 +168,9 @@ extension Onboarding {
             func ui(_ points: CGFloat) -> Int { Self.ui(points, scale) }
             let footer = size.h - ui(Onboarding.footer)
             shapes.append(.fill(IRect(0, footer, size.w, 1), Colors.divider))
-            let (buttonH, labelPx) = (ui(30), 13 * scale)
+            let buttonH = ui(30)
             let buttonY = footer + (size.h - footer - buttonH) / 2
-            func widthOf(_ label: String) -> Int { TextMetrics.width(label, px: labelPx) + ui(28) }
+            func widthOf(_ label: String) -> Int { Self.buttonWidth(label, scale: scale) }
 
             var placed: [(button: Button, frame: IRect)] = []
             if step.canGoBack {
@@ -188,23 +188,36 @@ extension Onboarding {
             }
 
             for (button, frame) in placed {
-                let hovered = hover.map(frame.contains) ?? false
-                let fill: UInt32?
-                let text: UInt32
-                switch button.style {
-                case .primary:
-                    (fill, text) = (hovered ? Colors.accent : Colors.primary, Colors.white)
-                case .secondary:
-                    (fill, text) = (Ink.blend(Colors.secondary, Colors.white, alpha: hovered ? 24 : 0), Colors.white)
-                case .plain:
-                    (fill, text) = (nil, hovered ? Colors.white : Colors.hint)
-                }
-                if let fill { shapes.append(.round(frame, radius: 7 * scale, fill)) }
-                let labelX = frame.x + (frame.w - TextMetrics.width(button.label, px: labelPx)) / 2
-                let top = TextMetrics.centeredTop(boxY: frame.y, boxH: frame.h, px: labelPx)
-                shapes.append(.text(button.label, px: labelPx, weight: .regular, x: labelX, top: top, text))
+                shapes += Self.button(button.label, button.style, frame, hovered: hover.map(frame.contains) ?? false, scale: scale)
             }
             buttons = placed.map { ($0.frame, $0.button.target) }
+        }
+
+        static let buttonLabelPx: CGFloat = 13
+
+        /// How wide a button labelled `label` is, in pixels.
+        static func buttonWidth(_ label: String, scale: CGFloat) -> Int {
+            TextMetrics.width(label, px: buttonLabelPx * scale) + ui(28, scale)
+        }
+
+        /// A button's shapes: its fill, unless it is plain, and its centred label.
+        static func button(_ label: String, _ style: Style, _ frame: IRect, hovered: Bool, scale: CGFloat) -> [Shape] {
+            let labelPx = buttonLabelPx * scale
+            let fill: UInt32?
+            let text: UInt32
+            switch style {
+            case .primary:
+                (fill, text) = (hovered ? Colors.accent : Colors.primary, Colors.white)
+            case .secondary:
+                (fill, text) = (Ink.blend(Colors.secondary, Colors.white, alpha: hovered ? 24 : 0), Colors.white)
+            case .plain:
+                (fill, text) = (nil, hovered ? Colors.white : Colors.hint)
+            }
+            var shapes: [Shape] = fill.map { [.round(frame, radius: 7 * scale, $0)] } ?? []
+            let labelX = frame.x + (frame.w - TextMetrics.width(label, px: labelPx)) / 2
+            let top = TextMetrics.centeredTop(boxY: frame.y, boxH: frame.h, px: labelPx)
+            shapes.append(.text(label, px: labelPx, weight: .regular, x: labelX, top: top, text))
+            return shapes
         }
 
         /// Word-wraps `text` into lines no wider than `maxWidth` pixels. Newlines

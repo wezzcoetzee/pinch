@@ -30,6 +30,11 @@ public enum Snapshot {
             context.setFillColor(background)
             context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         }
+        if layer.isGeometryFlipped {
+            // Top-down, as the flipped view it is shown in draws it.
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: 1, y: -1)
+        }
         context.scaleBy(x: scale, y: scale)
         context.translateBy(x: padding, y: padding)
         CATransaction.flush()

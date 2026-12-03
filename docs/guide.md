@@ -7,6 +7,7 @@ Everything Pinch does, every key, and how it is put together. The [README](../RE
 - [Capturing](#capturing)
 - [Pins](#pins)
 - [Menu bar menu](#menu-bar-menu)
+- [Settings](#settings)
 - [Shortcuts config](#shortcuts-config)
 - [How it stays light](#how-it-stays-light)
 - [Project layout](#project-layout)
@@ -17,7 +18,7 @@ The first launch opens **Set Up Pinch**, four short steps:
 
 1. **Welcome.**
 2. **Screen Recording.** The permission lets Pinch read the screen; without it captures only show your wallpaper. The step opens the right page of System Settings. macOS usually asks to quit and reopen Pinch once it is granted, and setup carries on from the same step. If you turned it on and the step still says off, use *Restart Pinch*.
-3. **Shortcuts.** Shows each global shortcut and whether another app already holds it. If one is taken, *Use ⌥…* writes the ⌥ alternative into your config (⌃1 becomes ⌥1, ⌃⇧1 becomes ⌥⇧1, and so on) and reloads, and *Edit Shortcuts…* opens the file for anything else.
+3. **Shortcuts.** Shows each global shortcut and whether another app already holds it. A macOS shortcut that's switched off doesn't count: with two desktops, the hidden "Switch to Desktop 1" and "2" sit on ⌃1 and ⌃2, so Pinch shares those keys with macOS. If one is taken, *Use ⌥…* writes the ⌥ alternative into your config (⌃1 becomes ⌥1, ⌃⇧1 becomes ⌥⇧1, and so on) and reloads, and *Change Shortcuts…* opens [Settings](#settings) for anything else.
 4. **Try it.** Press the capture shortcut and make a first capture. It lists the keys worth knowing while capturing.
 
 <img src="appstore/6-setup.png" width="70%" alt="Two steps of the setup window: Your shortcuts, and Try it now">
@@ -35,7 +36,7 @@ Run from the app bundle, the permission belongs to Pinch. Run from a terminal, i
 | ⌃2 | Pin the clipboard (an image, text, or a `#RRGGBB` colour) |
 | ⌃3 | Restore the last closed pin |
 
-They can all be changed, see [Shortcuts config](#shortcuts-config). Every copy, save, pin or failure is confirmed by a short message at the bottom of the screen. If a save fails, the capture is copied to the clipboard instead.
+They can all be changed in [Settings](#settings). Every copy, save, pin or failure is confirmed by a short message at the bottom of the screen. If a save fails, the capture is copied to the clipboard instead.
 
 ## Capturing
 
@@ -94,16 +95,25 @@ A pin is a picture in a window that floats above the others on every Space, over
 | Hide Pins / Show Pins | Puts every pin aside for a moment, and back (`toggle-pins`, no default shortcut) |
 | Close All Pins | Closes every pin except locked ones |
 | Set Up Pinch… | Opens setup |
-| Edit Shortcuts… | Creates the config file with the defaults if needed and opens it |
-| Reload Shortcuts | Reads the config again and says whether everything loaded |
-| Launch at Login | Opens Pinch when you log in. It needs the app bundle, and is greyed out when run from a terminal. Its tick follows System Settings → Login Items |
+| Settings… | Opens [Settings](#settings): shortcuts, Screen Recording and Launch at Login |
 | Quit Pinch | Quits. While pins are open it says how many it closes |
 
 An item shows its shortcut as a key hint, and "(shortcut in use)" when another app holds it.
 
+## Settings
+
+**Settings…** in the menu opens one page with everything Pinch can be set to.
+
+- **Shortcuts.** Each action's global shortcut, ticked when it works. Click a field and press the new shortcut: it saves and works straight away. Esc cancels, Delete turns the shortcut off, and the × in a field does the same. A shortcut needs ⌃, ⌥ or ⌘ (F1 to F20 can go bare). While you record, Pinch lets go of its own shortcuts, so pressing ⌃1 records ⌃1 rather than starting a capture. Giving one action a shortcut another action had moves it, and a message says so. A shortcut another app holds is shown in orange, with *Use ⌥…* to move every taken ⌃ shortcut to ⌥, as setup does.
+- **Screen Recording.** Whether Pinch has it, and *Open System Settings* when it doesn't.
+- **Launch at Login.** Opens Pinch when you log in. It needs the app bundle, so it is greyed out when run from a terminal. The switch follows System Settings → Login Items.
+- **Run Setup Again**, **Open config.toml** and **Restore Defaults**, which puts every shortcut back to its default.
+
+Settings reads config.toml again each time its window comes to the front, so a change made by hand shows up there, and a mistake in the file is shown at the top with a button to open it. Esc or ⌘W closes the window. Set Up, Settings and Quit can also take a shortcut, but only through the config file.
+
 ## Shortcuts config
 
-**Edit Shortcuts…** creates `~/.config/pinch/config.toml` (or `$XDG_CONFIG_HOME/pinch/config.toml`) with the defaults and opens it. Save, then choose **Reload Shortcuts**.
+Settings keeps the shortcuts in `~/.config/pinch/config.toml` (or `$XDG_CONFIG_HOME/pinch/config.toml`). It writes only the line it changes and keeps the rest of the file, comments included. **Open config.toml** in Settings creates the file with the defaults if needed and opens it. After saving it, bring Settings to the front again (or reopen it) to load it.
 
 ```toml
 [shortcuts]
@@ -118,14 +128,14 @@ The file Pinch writes lists every action: the four with defaults as above (`pin-
 
 The file has one shape: an optional `[shortcuts]` table of `id = "shortcut"` entries, with `#` comments. Keys may be bare (letters, digits, `_`, `-`) or quoted, and values are single-line `"…"` or `'…'` strings. Another table, a stray key, a value that isn't a string, a repeated key, dotted keys, inline tables and multi-line strings are all a mistake: the whole file is ignored, the defaults are used, and Pinch reports "config.toml has a mistake on line N".
 
-Action ids: `capture`, `capture-screen`, `pin-clipboard`, `restore-pin`, `toggle-pins`, `close-pins`, `set-up`, `edit-shortcuts`, `reload-shortcuts`, `quit`. Only the first four have a default shortcut.
+Action ids: `capture`, `capture-screen`, `pin-clipboard`, `restore-pin`, `toggle-pins`, `close-pins`, `set-up`, `settings`, `quit`. Only the first four have a default shortcut.
 
 A shortcut is modifiers joined with `+`, then one key, in any case:
 
 - Modifiers: `ctrl` (`control`), `shift`, `alt` (`option`), `cmd` (`command`, `super`).
 - Keys: letters (`P`, `KeyP`), digits (`1`, `Digit1`, `Numpad1`), `F1` to `F20`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown`, the arrows (`ArrowUp`, `Up`, …), punctuation (`Backquote` or `` ` ``, `Minus` or `-`, `Equal`, `Comma`, `Period`, `Slash`, `Semicolon`, `Quote`, `Backslash`, `BracketLeft`, `BracketRight`) and the numpad keys (`NumpadAdd`, `NumpadEnter`, …).
 
-After **Reload Shortcuts** a message says whether everything loaded or names what didn't (an unknown action, an unreadable shortcut, a shortcut another app holds). The default is kept for anything that failed, and the details go to stderr.
+A shortcut another app holds shows in orange in Settings. An unknown action or an unreadable shortcut is skipped, its default kept, and the details go to stderr.
 
 ## How it stays light
 
@@ -155,8 +165,10 @@ Pinch has not been profiled in this Swift version, so no memory figure is claime
 | `Sources/PinchKit/Toolbar/` | Toolbar buttons, layout and line icons |
 | `Sources/PinchKit/Annotate/` | Annotation shapes and their rasterisation |
 | `Sources/PinchKit/Pin/` | Pin windows, clipboard content, text and colour cards |
-| `Sources/PinchKit/Onboarding/` | The Set Up Pinch window and its saved progress |
-| `Sources/PinchKit/Preview/` | Offscreen rendering: a made-up desktop, the overlay, pins, HUD, setup and icons |
+| `Sources/PinchKit/Onboarding/` | The Set Up Pinch window and its saved progress, and the shapes and layers both painted windows are drawn from |
+| `Sources/PinchKit/Settings/` | The Settings window: its model (rows, recording a shortcut), layout and window |
+| `Sources/PinchKit/Panel/` | `PanelView`, the painted view with hover and click handling that setup and Settings share |
+| `Sources/PinchKit/Preview/` | Offscreen rendering: a made-up desktop, the overlay, pins, HUD, setup, Settings and icons |
 | `Tests/PinchKitTests/` | The tests; `Screenshots/` holds the two gated suites below |
 | `scripts/` | `bundle.sh`, `release.sh`, `sign.sh`, `setup-signing.sh`, `icon.sh`, `screenshots.sh`, `appstore-screenshots.sh` |
 | `Resources/` | `Info.plist` and `AppIcon.icns` |

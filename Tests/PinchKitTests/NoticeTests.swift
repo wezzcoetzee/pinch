@@ -27,6 +27,6 @@ import Testing
     @Test func menuTextSwapsHideForShow() {
         #expect(Action.togglePins.menuText(pinsHidden: true) == "Show Pins")
         #expect(Action.togglePins.menuText(pinsHidden: false) == "Hide Pins")
-        #expect(Action.allCases.count == 10)
+        #expect(Action.allCases.count == 9)
     }
 }

@@ -45,6 +45,8 @@ public final class AppController: NSObject, NSApplicationDelegate {
     private var busy: Busy?
     /// The setup window, while it is open.
     private var setup: SetupWindow?
+    /// The Settings window, while it is open.
+    private var settings: SettingsWindow?
     /// Whether anything has ever been captured (kept across launches), for setup's last step.
     private var captured = Onboarding.capturedBefore()
     /// Set once Quit is waiting for the background jobs.
@@ -53,8 +55,7 @@ public final class AppController: NSObject, NSApplicationDelegate {
     private lazy var hotKeys = HotKeys { [weak self] action in self?.run(action) }
     private lazy var tray = TrayMenu(
         state: { [unowned self] in trayState },
-        onAction: { [unowned self] action in choose(action) },
-        onToggleLogin: { [unowned self] in toggleLaunchAtLogin() }
+        onAction: { [unowned self] action in choose(action) }
     )
 
     private var trayState: TrayState {
@@ -157,8 +158,7 @@ public final class AppController: NSObject, NSApplicationDelegate {
             tray.sync()
             notify(notice)
         case .setUp: openSetup()
-        case .editShortcuts: editShortcuts()
-        case .reloadShortcuts: reloadShortcuts()
+        case .settings: openSettings()
         case .quit: quit()
         }
     }
@@ -419,41 +419,103 @@ public final class AppController: NSObject, NSApplicationDelegate {
 
     // MARK: Shortcuts
 
-    /// (Re)registers the configured shortcuts and rebuilds the tray menu to show
-    /// them. Returns what went wrong, in a few words each.
+    /// (Re)registers the configured shortcuts and shows them in the tray menu, setup
+    /// and Settings. Returns what went wrong, in a few words each.
     @discardableResult
     private func loadShortcuts() -> [String] {
         let problems = hotKeys.reload()
         tray.rebuild()
         refreshSetup()
+        refreshSettings()
         return problems
     }
 
-    private func reloadShortcuts() {
-        let problems = loadShortcuts()
-        notify(problems.isEmpty ? .success("Shortcuts reloaded") : .problem("Shortcuts: \(problems.joined(separator: ", "))"))
-    }
-
-    /// Opens the config file for editing, or says why it couldn't.
-    private func editShortcuts() {
+    /// Opens the config file in the default text editor, creating it first if
+    /// needed, or says why it couldn't.
+    private func openConfig() {
         do {
-            try Self.openConfig()
+            let url = try Config.createIfMissing()
+            let open = Process()
+            open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            open.arguments = ["-t", url.path]
+            try open.run()
+            open.waitUntilExit()
+            if open.terminationStatus != 0 { throw CocoaError(.fileReadUnknown) }
         } catch {
             logProblem("could not open \(Config.path().path): \(error)")
             notify(.problem("Couldn't open config.toml"))
         }
     }
 
-    /// Opens the config file in the default text editor, creating it first if needed.
-    private static func openConfig() throws {
-        let url = try Config.createIfMissing()
-        let open = Process()
-        open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        open.arguments = ["-t", url.path]
-        try open.run()
-        open.waitUntilExit()
-        if open.terminationStatus != 0 {
-            throw CocoaError(.fileReadUnknown)
+    /// Writes shortcut changes into the config file and loads them, or says why it couldn't.
+    @discardableResult
+    private func write(_ changes: [(id: String, shortcut: Shortcut?)]) -> Bool {
+        defer { loadShortcuts() }
+        do {
+            try Config.setShortcuts(changes)
+            return true
+        } catch {
+            logProblem("could not update \(Config.path().path): \(error)")
+            notify(.problem("Couldn't save config.toml"))
+            return false
+        }
+    }
+
+    /// Writes the ⌥ alternative of every taken ⌃ shortcut, for setup and Settings.
+    private func useAlternatives() {
+        let wroteAll = Onboarding.useAlternatives(for: hotKeys.taken)
+        loadShortcuts()
+        if let notice = Onboarding.alternativesNotice(wroteAll: wroteAll, stillTaken: hotKeys.taken) {
+            notify(notice)
+        }
+    }
+
+    private func openScreenRecordingSettings() {
+        if !Permissions.openScreenRecordingSettings() {
+            notify(.problem("Couldn't open System Settings · open it from the Apple menu"))
+        }
+    }
+
+    // MARK: Settings
+
+    private var settingsStatus: Settings.Status {
+        Settings.status(
+            registered: hotKeys.registered, taken: hotKeys.taken,
+            screenRecording: Permissions.screenRecordingAllowed, launchAtLogin: LoginItem.isEnabled,
+            version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+            configProblem: Config.load().problem)
+    }
+
+    private func refreshSettings() {
+        settings?.update(settingsStatus)
+    }
+
+    private func openSettings() {
+        if let settings { return settings.show() }
+        settings = SettingsWindow(status: settingsStatus) { [weak self] in self?.onSettings($0) }
+    }
+
+    private func onSettings(_ choice: Settings.Choice) {
+        switch choice {
+        case let .set(action, shortcut):
+            let changes = Settings.changes(setting: action, to: shortcut, current: hotKeys.registered + hotKeys.taken)
+            let moved = changes.dropFirst().compactMap { Action(rawValue: $0.id)?.label }
+            if write(changes), let shortcut, !moved.isEmpty {
+                notify(.success("\(shortcut.display) moved from \(moved.joined(separator: ", "))"))
+            }
+        // Pinch lets go of its shortcuts while one is recorded, so pressing ⌃1 records
+        // ⌃1 instead of starting a capture.
+        case .startedRecording: hotKeys.pause()
+        case .stoppedRecording: loadShortcuts()
+        case .useAlternatives: useAlternatives()
+        case .openScreenRecording: openScreenRecordingSettings()
+        case .toggleLaunchAtLogin: toggleLaunchAtLogin()
+        case .runSetup: openSetup(at: .welcome)
+        case .openConfig: openConfig()
+        case .restoreDefaults: write(Settings.defaults)
+        // Back from System Settings or the config file: read both again.
+        case .refresh: loadShortcuts()
+        case .close: settings = nil
         }
     }
 
@@ -483,10 +545,7 @@ public final class AppController: NSObject, NSApplicationDelegate {
 
     private func onSetup(_ choice: Onboarding.Choice) {
         switch choice {
-        case .openSettings:
-            if !Permissions.openScreenRecordingSettings() {
-                notify(.problem("Couldn't open System Settings · open it from the Apple menu"))
-            }
+        case .openSettings: openScreenRecordingSettings()
         case .restart:
             // Quit only once the new copy is on its way: otherwise nothing would be left running.
             do {
@@ -496,13 +555,8 @@ public final class AppController: NSObject, NSApplicationDelegate {
                 logProblem("could not restart: \(error)")
                 notify(.problem("Couldn't restart · reopen Pinch from Applications"))
             }
-        case .useAlternatives:
-            let wroteAll = Onboarding.useAlternatives(for: hotKeys.taken)
-            loadShortcuts()
-            if let notice = Onboarding.alternativesNotice(wroteAll: wroteAll, stillTaken: hotKeys.taken) {
-                notify(notice)
-            }
-        case .editShortcuts: editShortcuts()
+        case .useAlternatives: useAlternatives()
+        case .changeShortcuts: openSettings()
         // Back from System Settings or the config file: re-check both.
         case .refresh: loadShortcuts()
         case .finish:
@@ -514,19 +568,16 @@ public final class AppController: NSObject, NSApplicationDelegate {
 
     // MARK: Login item
 
-    /// Adds Pinch to the login items or takes it off, from whatever the system says now.
+    /// Adds Pinch to the login items or takes it off, from whatever the system says
+    /// now. The switch in Settings shows it worked; only a failure gets a message.
     private func toggleLaunchAtLogin() {
-        let on = LoginItem.isEnabled != true
-        let notice: Notice
         do {
-            try LoginItem.setEnabled(on)
-            notice = .success(on ? "Pinch opens at login" : "Pinch no longer opens at login")
+            try LoginItem.setEnabled(LoginItem.isEnabled != true)
         } catch {
-            notice = .problem("Launch at Login: \(error.message)")
+            notify(.problem("Launch at Login: \(error.message)"))
         }
-        // Put the checkbox back to the truth.
-        tray.sync()
-        notify(notice)
+        // Put the switch back to the truth.
+        refreshSettings()
     }
 
     // MARK: Messages

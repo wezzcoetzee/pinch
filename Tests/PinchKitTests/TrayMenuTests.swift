@@ -9,17 +9,17 @@ import Testing
     }
 
     private func tray(_ state: TrayState) -> TrayMenu {
-        let tray = TrayMenu(state: { state }, onAction: { _ in }, onToggleLogin: {})
+        let tray = TrayMenu(state: { state }, onAction: { _ in })
         tray.rebuild()
         return tray
     }
 
-    @Test func menuFollowsTrayOrderWithLoginAboveQuit() {
+    @Test func menuFollowsTrayOrder() {
         let titles = tray(TrayState()).menu.items.map { $0.isSeparatorItem ? "-" : $0.title }
         #expect(titles == [
             "Capture", "Capture Screen", "Pin Clipboard", "Restore Last Pin",
             "-", "Hide Pins", "Close All Pins",
-            "-", "Set Up Pinch…", "Edit Shortcuts…", "Reload Shortcuts", "Launch at Login",
+            "-", "Set Up Pinch…", "Settings…",
             "-", "Quit Pinch",
         ])
     }
