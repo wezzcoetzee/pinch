@@ -67,7 +67,7 @@ import Testing
         taken.shortcuts[0].keys = "⌘⇧4"
         taken.shortcuts[2].keys = "⌘⇧5"
         #expect(Onboarding.alternativesLabel(taken.shortcuts) == nil)
-        #expect(try defaultAction(.shortcuts, taken) == .choice(.editShortcuts))
+        #expect(try defaultAction(.shortcuts, taken) == .choice(.changeShortcuts))
         // A mix counts only the ⌃ key: ⌘⇧4 isn't rewritten.
         taken.shortcuts[2].keys = "⌃2"
         #expect(Onboarding.alternativesLabel(taken.shortcuts) == "Use ⌥2")

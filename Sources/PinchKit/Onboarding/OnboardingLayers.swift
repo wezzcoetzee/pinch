@@ -1,19 +1,25 @@
 import AppKit
 import QuartzCore
 
-// Turns an `Onboarding.Layout` into layers, the way the HUD and pins are built:
-// plain layers for boxes, text layers for text, shape layers for the marks. Nothing
-// animates; the window swaps in a fresh tree when something changes.
+// Turns a list of `Onboarding.Shape`s into layers, the way the HUD and pins are
+// built: plain layers for boxes, text layers for text, shape layers for the marks.
+// Nothing animates; the window swaps in a fresh tree when something changes. The
+// setup and Settings windows are both painted this way.
 
 @MainActor
 extension Onboarding {
     enum Layers {
-        /// The window's contents for `layout`, `Onboarding.width` x `Onboarding.height`
-        /// points, origin at the bottom-left as Core Animation has it.
+        /// The setup window's contents for `layout`.
         static func make(_ layout: Layout, scale: CGFloat) -> CALayer {
+            make(layout.shapes, size: CGSize(width: Onboarding.width, height: Onboarding.height), scale: scale)
+        }
+
+        /// `shapes` in a box of `size` points, origin at the bottom-left as Core
+        /// Animation has it.
+        static func make(_ shapes: [Shape], size: CGSize, scale: CGFloat) -> CALayer {
             let root = CALayer()
-            let height = Int((Onboarding.height * scale).rounded())
-            root.frame = CGRect(x: 0, y: 0, width: Onboarding.width, height: Onboarding.height)
+            let height = Int((size.height * scale).rounded())
+            root.frame = CGRect(origin: .zero, size: size)
             root.masksToBounds = true
 
             /// A pixel rectangle (y down) as a frame in points (y up).
@@ -29,7 +35,7 @@ extension Onboarding {
                 return layer
             }
 
-            for shape in layout.shapes {
+            for shape in shapes {
                 switch shape {
                 case let .fill(r, color):
                     root.addSublayer(box(r, radius: 0, color))

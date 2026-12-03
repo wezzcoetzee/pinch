@@ -9,8 +9,7 @@ public enum Action: String, CaseIterable, Sendable {
     case togglePins = "toggle-pins"
     case closeAllPins = "close-pins"
     case setUp = "set-up"
-    case editShortcuts = "edit-shortcuts"
-    case reloadShortcuts = "reload-shortcuts"
+    case settings
     case quit
 
     public var label: String {
@@ -22,8 +21,7 @@ public enum Action: String, CaseIterable, Sendable {
         case .togglePins: "Hide Pins"
         case .closeAllPins: "Close All Pins"
         case .setUp: "Set Up Pinch…"
-        case .editShortcuts: "Edit Shortcuts…"
-        case .reloadShortcuts: "Reload Shortcuts"
+        case .settings: "Settings…"
         case .quit: "Quit Pinch"
         }
     }

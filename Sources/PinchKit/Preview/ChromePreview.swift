@@ -2,7 +2,7 @@ import AppKit
 import CoreGraphics
 
 // Renders the small surfaces without opening a window: the HUD's messages, each step of the
-// setup window, the menu bar icon and the app icon. Like `OverlayPreview` and `PinPreview`,
+// setup and Settings windows, the menu bar icon and the app icon. Like `OverlayPreview` and `PinPreview`,
 // everything goes through the layer trees and drawing code the app itself uses, so what is
 // rendered cannot drift from what is shown.
 
@@ -122,6 +122,52 @@ enum ChromePreview {
     static func setup(_ state: SetupState, scale: CGFloat) throws -> CGImage {
         let layout = Onboarding.Layout.make(state.step, Onboarding.Page.make(state.step, state.status), scale: scale, hover: nil)
         return try Snapshot.image(of: Onboarding.Layers.make(layout, scale: scale), scale: scale)
+    }
+
+    // MARK: Settings
+
+    /// The Settings window in a state worth looking at.
+    struct SettingsState {
+        let name: String
+        let caption: String
+        let session: Settings.Session
+    }
+
+    /// What the app would report with the default shortcuts, ⌃2 held by another app
+    /// when `clash` is set.
+    static func settingsStatus(
+        clash: Bool = false, screenRecording: Bool = true, launchAtLogin: Bool? = true, configProblem: String? = nil
+    ) -> Settings.Status {
+        var shortcuts: [Action: Settings.Keys] = [:]
+        for action in Action.allCases {
+            guard let text = action.defaultShortcut, let shortcut = try? Shortcut(parsing: text) else { continue }
+            shortcuts[action] = clash && action == .pinClipboard ? .taken(shortcut) : .on(shortcut)
+        }
+        return Settings.Status(
+            shortcuts: shortcuts, screenRecording: screenRecording, launchAtLogin: launchAtLogin,
+            version: "0.2.0", configProblem: configProblem)
+    }
+
+    static var settingsStates: [SettingsState] {
+        var recording = Settings.Session(status: settingsStatus())
+        _ = recording.activate(.record(.restorePin))
+        recording.held = [.control, .shift]
+        return [
+            SettingsState(name: "1-defaults", caption: "The default shortcuts", session: .init(status: settingsStatus())),
+            SettingsState(name: "2-recording", caption: "Recording a shortcut, ⌃⇧ held", session: recording),
+            SettingsState(
+                name: "3-clash", caption: "Another app holds ⌃2", session: .init(status: settingsStatus(clash: true))),
+            SettingsState(
+                name: "4-needs-attention", caption: "No Screen Recording, a config mistake, run outside the bundle",
+                session: .init(status: settingsStatus(
+                    screenRecording: false, launchAtLogin: nil, configProblem: "config.toml has a mistake on line 4"))),
+        ]
+    }
+
+    /// The Settings window for `state` at `scale` pixels per point, as tall as its content.
+    static func settings(_ state: SettingsState, scale: CGFloat) throws -> CGImage {
+        let layout = Settings.Layout.make(state.session, scale: scale, hover: nil)
+        return try Snapshot.image(of: Onboarding.Layers.make(layout.shapes, size: layout.size, scale: scale), scale: scale)
     }
 
     // MARK: Icons

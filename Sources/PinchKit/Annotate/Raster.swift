@@ -21,13 +21,47 @@ struct PixelBuffer {
     /// Blends `ink` into one pixel with coverage `a`, ignoring pixels off the bitmap.
     func blend(x: Int, y: Int, ink: (r: UInt8, g: UInt8, b: UInt8), a: UInt8) {
         guard x >= 0, y >= 0, x < width, y < height else { return }
-        let i = offset(x, y)
-        let a = Int(a)
-        let channels = [Int(ink.r), Int(ink.g), Int(ink.b)]
-        for c in 0..<3 {
-            bytes[i + c] = UInt8((channels[c] * a + Int(bytes[i + c]) * (255 - a)) / 255)
+        blend(at: offset(x, y), ink: ink, a: Int(a))
+    }
+
+    @inline(__always)
+    private func blend(at i: Int, ink: (r: UInt8, g: UInt8, b: UInt8), a: Int) {
+        let keep = 255 - a
+        bytes[i] = UInt8((Int(ink.r) * a + Int(bytes[i]) * keep) / 255)
+        bytes[i + 1] = UInt8((Int(ink.g) * a + Int(bytes[i + 1]) * keep) / 255)
+        bytes[i + 2] = UInt8((Int(ink.b) * a + Int(bytes[i + 2]) * keep) / 255)
+        bytes[i + 3] = UInt8(a + Int(bytes[i + 3]) * keep / 255)
+    }
+
+    /// `r` clipped to the bitmap.
+    private func clip(_ r: IRect) -> IRect { r.intersect(IRect(0, 0, width, height)) }
+
+    /// Paints `r` an opaque `color`.
+    func fill(_ r: IRect, _ color: UInt32) {
+        let r = clip(r)
+        guard !r.isEmpty else { return }
+        let c = Ink.channels(color)
+        for y in r.y..<r.bottom {
+            var i = offset(r.x, y)
+            for _ in 0..<r.w {
+                (bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]) = (c.r, c.g, c.b, 255)
+                i += 4
+            }
         }
-        bytes[i + 3] = UInt8(a + Int(bytes[i + 3]) * (255 - a) / 255)
+    }
+
+    /// Lays `color` over `r` at `alpha` (0-255).
+    func tint(_ r: IRect, _ color: UInt32, alpha: Int) {
+        let r = clip(r)
+        guard !r.isEmpty, alpha > 0 else { return }
+        let c = Ink.channels(color)
+        for y in r.y..<r.bottom {
+            var i = offset(r.x, y)
+            for _ in 0..<r.w {
+                blend(at: i, ink: c, a: alpha)
+                i += 4
+            }
+        }
     }
 }
 

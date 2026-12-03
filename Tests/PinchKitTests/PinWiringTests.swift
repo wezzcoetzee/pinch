@@ -199,7 +199,7 @@ private final class FakePin: PinHandle {
 
     @Test func theMenuCountsPinsAndGreysOutWhatHasNothingToAct() {
         #expect(pinNoun(1) == "pin" && pinNoun(0) == "pins" && pinNoun(2) == "pins")
-        let tray = TrayMenu(state: { TrayState(pinCount: 2, pinsHidden: true, canRestore: false) }, onAction: { _ in }, onToggleLogin: {})
+        let tray = TrayMenu(state: { TrayState(pinCount: 2, pinsHidden: true, canRestore: false) }, onAction: { _ in })
         tray.rebuild()
         let items = tray.menu.items.filter { !$0.isSeparatorItem }
         #expect(items.map(\.title).contains("Show Pins") && items.map(\.title).contains("Quit Pinch (closes 2 pins)"))

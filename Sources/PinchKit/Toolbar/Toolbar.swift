@@ -4,8 +4,8 @@ import Foundation
 // The capture toolbar, and the panel/chip/shadow/mask drawing
 // (`Chrome`), which the overlay's labels, pills and loupe reuse. All geometry is in
 // a screen's device pixels, y down (see Overlay/Scene.swift); all drawing goes into
-// a `PixelContext.make` bitmap the size of that screen, or any context with the same
-// flipped, one-unit-per-pixel space.
+// a `PixelContext.make` bitmap, or any context with the same flipped, one-unit-per-pixel
+// space. The overlay shifts that bitmap to cover just what is drawn (`Toolbar.bounds`).
 
 /// The capture toolbar: its buttons, where it sits beside the selection, and how it
 /// draws. Each button is a line icon with its shortcut key under it.
@@ -251,20 +251,33 @@ public enum Toolbar {
             TextPainter.draw(key, px: captionPx, x: x, top: top, color: ink, in: context)
         }
 
-        if let hovered = buttons.first(where: { look.cursor.map($0.frame.contains) ?? false }) {
-            drawNameChip(
-                context, screen: screen, name: hovered.button.chip, button: hovered.frame,
-                panel: panel, selection: look.selection, scale: scale)
+        if let (name, frame) = nameChip(screen: screen, buttons: buttons, look: look, scale: scale) {
+            Chrome.chip(context, at: Px(frame.x, frame.y), text: name, scale: scale)
         }
     }
 
-    /// A static chip naming the hovered button, centred on it and clamped to the
-    /// screen margin, on the side of the panel away from the selection (below it
-    /// when the panel sits inside the selection), unless that side has no room.
-    private static func drawNameChip(
-        _ context: CGContext, screen: IRect, name: String, button: IRect, panel: IRect, selection: IRect,
-        scale: CGFloat
-    ) {
+    /// The button under the look's pointer.
+    public static func hovered(_ buttons: [Placement], look: Look) -> Placement? {
+        buttons.first { look.cursor.map($0.frame.contains) ?? false }
+    }
+
+    /// Every pixel `draw` touches: the panel with its shadow, and the name chip.
+    public static func bounds(screen: IRect, buttons: [Placement], look: Look, scale: CGFloat) -> IRect? {
+        guard let panel = panel(of: buttons, scale: scale) else { return nil }
+        let chip = nameChip(screen: screen, buttons: buttons, look: look, scale: scale)?.frame
+        return Chrome.shadowBounds(panel, scale: scale).union(chip ?? IRect(0, 0, 0, 0))
+    }
+
+    /// The chip naming the hovered button, and where it goes: centred on the button and
+    /// clamped to the screen margin, on the side of the panel away from the selection
+    /// (below it when the panel sits inside the selection), unless that side has no room.
+    static func nameChip(
+        screen: IRect, buttons: [Placement], look: Look, scale: CGFloat
+    ) -> (name: String, frame: IRect)? {
+        guard let hovered = hovered(buttons, look: look), let panel = panel(of: buttons, scale: scale) else {
+            return nil
+        }
+        let (name, button, selection) = (hovered.button.chip, hovered.frame, look.selection)
         let (w, h) = Chrome.chipSize(name, scale: scale)
         let gap = ui(chipGap, scale)
         let margin = ui(Self.margin, scale)
@@ -277,7 +290,7 @@ public enum Toolbar {
         case (true, _, true), (false, false, true): above
         default: below
         }
-        Chrome.chip(context, at: Px(x, y), text: name, scale: scale)
+        return (name, IRect(x, y, w, h))
     }
 
     /// A button's line icon on a 24-point grid: the stroked outline, plus any solid
@@ -430,13 +443,21 @@ public enum Chrome {
     /// A faint static drop shadow under a rounded box: three widening, fading black
     /// layers (spread 3/2/1 pt, alpha 10/22/36 of 255).
     public static func shadow(_ context: CGContext, _ r: IRect, radius: CGFloat, scale: CGFloat) {
-        // (spread in points, black alpha) per layer, outermost first.
-        for (spread, alpha) in [(CGFloat(3), 10), (2, 22), (1, 36)] as [(CGFloat, Int)] {
+        for (spread, alpha) in shadowLayers {
             let out = Int((spread * scale).rounded())
             let grown = r.inset(-out)
             let layer = IRect(grown.x, grown.y + out, grown.w, grown.h)
             round(context, layer, radius: radius + CGFloat(out), color: 0, alpha: CGFloat(alpha) / 255)
         }
+    }
+
+    /// (spread in points, black alpha) per shadow layer, outermost first.
+    private static let shadowLayers: [(spread: CGFloat, alpha: Int)] = [(3, 10), (2, 22), (1, 36)]
+
+    /// Every pixel `shadow` paints for `r`: the widest layer, pushed down by its spread.
+    public static func shadowBounds(_ r: IRect, scale: CGFloat) -> IRect {
+        let out = Int((shadowLayers[0].spread * scale).rounded())
+        return IRect(r.x - out, r.y - out, r.w + 2 * out, r.h + 3 * out)
     }
 
     /// A filled rounded rectangle.

@@ -10,7 +10,7 @@ struct TrayState: Equatable {
     var taken: [Binding] = []
 }
 
-/// The menu bar icon and its menu: every action in tray order, then Launch at Login above Quit.
+/// The menu bar icon and its menu: every action in tray order.
 @MainActor
 final class TrayMenu: NSObject, NSMenuDelegate {
     /// The tooltip when the icon has nothing to say.
@@ -19,20 +19,13 @@ final class TrayMenu: NSObject, NSMenuDelegate {
     let menu = NSMenu()
     private var statusItem: NSStatusItem?
     private var items: [Action: NSMenuItem] = [:]
-    private var loginItem = NSMenuItem()
 
     private let state: () -> TrayState
     private let onAction: (Action) -> Void
-    private let onToggleLogin: () -> Void
 
-    init(
-        state: @escaping () -> TrayState,
-        onAction: @escaping (Action) -> Void,
-        onToggleLogin: @escaping () -> Void
-    ) {
+    init(state: @escaping () -> TrayState, onAction: @escaping (Action) -> Void) {
         self.state = state
         self.onAction = onAction
-        self.onToggleLogin = onToggleLogin
         super.init()
         // Items are enabled by `sync`, not by whether a target responds.
         menu.autoenablesItems = false
@@ -53,12 +46,6 @@ final class TrayMenu: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         items = [:]
         for action in Action.allCases {
-            // Last in the settings group, above Quit.
-            if action == .quit {
-                loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
-                loginItem.target = self
-                menu.addItem(loginItem)
-            }
             if action.startsGroup { menu.addItem(.separator()) }
             let item = NSMenuItem(title: "", action: #selector(choose(_:)), keyEquivalent: "")
             item.target = self
@@ -72,8 +59,7 @@ final class TrayMenu: NSObject, NSMenuDelegate {
         sync()
     }
 
-    /// Greys out the entries that have nothing to act on, words them, and ticks
-    /// Launch at Login from what the system says now (Settings can change it any time).
+    /// Greys out the entries that have nothing to act on, and words them.
     func sync() {
         let state = state()
         for (action, item) in items {
@@ -84,9 +70,6 @@ final class TrayMenu: NSObject, NSMenuDelegate {
             default: item.isEnabled = true
             }
         }
-        let launches = LoginItem.isEnabled
-        loginItem.isEnabled = launches != nil
-        loginItem.state = launches == true ? .on : .off
     }
 
     func menuWillOpen(_ menu: NSMenu) {
@@ -95,10 +78,6 @@ final class TrayMenu: NSObject, NSMenuDelegate {
 
     @objc private func choose(_ sender: NSMenuItem) {
         if let action = sender.representedObject as? Action { onAction(action) }
-    }
-
-    @objc private func toggleLogin() {
-        onToggleLogin()
     }
 
     // MARK: Wording

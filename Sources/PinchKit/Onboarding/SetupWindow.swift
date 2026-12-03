@@ -6,15 +6,13 @@ import Carbon.HIToolbox
 /// with the new status. Closing the window, with Esc, ⌘W or the close button, and
 /// finishing setup close it here before the choice is reported, so the app only
 /// has to let go of it.
-///
-/// Painted when something changes (a step, the status, the pointer moving onto or
-/// off a button), never on a timer.
 @MainActor
 public final class SetupWindow: NSObject, NSWindowDelegate {
     private let window: NSWindow
-    private let view: SetupView
+    private let view: PanelView<Onboarding.Target>
     private let onChoice: (Onboarding.Choice) -> Void
     private var closed = false
+    private var session: Onboarding.Session
 
     /// Opens setup at `step` with `status`, in front. Progress is saved only on
     /// moving between steps, so opening setup on demand never undoes a finished one.
@@ -22,11 +20,24 @@ public final class SetupWindow: NSObject, NSWindowDelegate {
         step: Onboarding.Step, status: Onboarding.Status, onChoice: @escaping (Onboarding.Choice) -> Void
     ) {
         self.onChoice = onChoice
-        view = SetupView(Onboarding.Session(step: step, status: status))
+        let session = Onboarding.Session(step: step, status: status)
+        self.session = session
+        let size = CGSize(width: Onboarding.width, height: Onboarding.height)
+        view = PanelView(size: size) { _, _ in Painting(shapes: [], buttons: [], size: size) }
         window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: Onboarding.width, height: Onboarding.height),
+            contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         super.init()
+
+        view.paint = { [unowned self] scale, hover in
+            let layout = Onboarding.Layout.make(self.session.step, self.session.page, scale: scale, hover: hover)
+            return Painting(shapes: layout.shapes, buttons: layout.buttons, size: size)
+        }
+        view.onTarget = { [unowned self] in activate($0) }
+        view.onKey = { [unowned self] in handle($0) }
+        view.onKeyEquivalent = { [unowned self] event in
+            event.modifierFlags.contains(.command) && event.keyCode == UInt16(kVK_ANSI_W) && handle(event)
+        }
 
         window.title = "Set Up Pinch"
         window.isReleasedWhenClosed = false
@@ -35,25 +46,28 @@ public final class SetupWindow: NSObject, NSWindowDelegate {
         window.contentView = view
         window.delegate = self
         window.makeFirstResponder(view)
-        view.onChoice = { [weak self] in self?.deliver($0) }
-        place()
+        window.placeAboveCentre()
         show()
     }
 
     /// Brings the window forward, optionally jumping to `step`.
     public func show(step: Onboarding.Step? = nil) {
         guard !closed else { return }
-        if let step { view.go(step) }
+        if let step {
+            session.go(step)
+            view.render()
+        }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }
 
     /// Shows what the app now knows.
     public func update(_ status: Onboarding.Status) {
-        view.update(status)
+        session.status = status
+        view.render()
     }
 
-    public var step: Onboarding.Step { view.session.step }
+    public var step: Onboarding.Step { session.step }
 
     /// Closes the window without reporting a choice.
     public func close() {
@@ -77,136 +91,16 @@ public final class SetupWindow: NSObject, NSWindowDelegate {
 
     // MARK: Private
 
+    private func activate(_ target: Onboarding.Target) {
+        let choice = session.activate(target)
+        view.render()
+        if let choice { deliver(choice) }
+    }
+
     private func deliver(_ choice: Onboarding.Choice) {
         if choice == .close || choice == .finish { close() }
         onChoice(choice)
     }
-
-    /// Horizontally centred on the primary screen, a little above its middle.
-    private func place() {
-        guard let screen = NSScreen.screens.first else { return window.center() }
-        let frame = screen.frame
-        let top = frame.maxY - (frame.height - Onboarding.height) / 2.5
-        window.setFrameTopLeftPoint(NSPoint(x: frame.minX + (frame.width - Onboarding.width) / 2, y: top))
-    }
-}
-
-private extension CGColor {
-    var nsColor: NSColor { NSColor(cgColor: self) ?? .black }
-}
-
-// MARK: - The view
-
-/// Paints the current step and turns the pointer and keys into buttons.
-@MainActor
-private final class SetupView: NSView {
-    private(set) var session: Onboarding.Session
-    var onChoice: (Onboarding.Choice) -> Void = { _ in }
-
-    private var buttons: [Onboarding.Placed] = []
-    private var cursor: Px?
-    /// The button the mouse went down on; it acts on release if the pointer is still over it.
-    private var armed: Onboarding.Target?
-
-    init(_ session: Onboarding.Session) {
-        self.session = session
-        super.init(frame: NSRect(x: 0, y: 0, width: Onboarding.width, height: Onboarding.height))
-        wantsLayer = true
-        addTrackingArea(NSTrackingArea(
-            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
-            owner: self))
-    }
-
-    required init?(coder: NSCoder) { nil }
-
-    override var acceptsFirstResponder: Bool { true }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    // MARK: Painting
-
-    private var scale: CGFloat { window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2 }
-
-    private func render() {
-        let scale = scale
-        let layout = Onboarding.Layout.make(
-            session.step, session.page, scale: scale,
-            hover: Onboarding.litCursor(buttons, cursor: cursor, armed: armed))
-        let changed = layout.buttons.map(\.frame) != buttons.map(\.frame)
-        buttons = layout.buttons
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        layer?.sublayers = [Onboarding.Layers.make(layout, scale: scale)]
-        CATransaction.commit()
-        if changed { window?.invalidateCursorRects(for: self) }
-    }
-
-    override func viewDidMoveToWindow() { render() }
-    override func viewDidChangeBackingProperties() { render() }
-
-    func go(_ step: Onboarding.Step) {
-        session.go(step)
-        render()
-    }
-
-    func update(_ status: Onboarding.Status) {
-        session.status = status
-        render()
-    }
-
-    private func activate(_ target: Onboarding.Target) {
-        let choice = session.activate(target)
-        render()
-        if let choice { onChoice(choice) }
-    }
-
-    // MARK: Pointer
-
-    /// The pointer in pixels from the top-left, as the layout has it.
-    private func pixel(_ event: NSEvent) -> Px {
-        let point = convert(event.locationInWindow, from: nil)
-        return Px(Int(point.x * scale), Int((bounds.height - point.y) * scale))
-    }
-
-    override func resetCursorRects() {
-        let scale = scale
-        for (frame, _) in buttons {
-            addCursorRect(
-                NSRect(x: CGFloat(frame.x) / scale, y: bounds.height - CGFloat(frame.bottom) / scale,
-                       width: CGFloat(frame.w) / scale, height: CGFloat(frame.h) / scale),
-                cursor: .pointingHand)
-        }
-    }
-
-    /// Repaints only when the pointer moved onto or off a button.
-    private func track(_ event: NSEvent) {
-        let p = pixel(event)
-        let moved = Onboarding.buttonAt(buttons, p) != Onboarding.buttonAt(buttons, cursor)
-        cursor = p
-        if moved { render() }
-    }
-
-    override func mouseMoved(with event: NSEvent) { track(event) }
-    override func mouseDragged(with event: NSEvent) { track(event) }
-
-    override func mouseExited(with event: NSEvent) {
-        cursor = nil
-        render()
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        cursor = pixel(event)
-        armed = Onboarding.buttonAt(buttons, cursor)
-        render()
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        cursor = pixel(event)
-        let target = Onboarding.releasedOn(buttons, cursor: cursor, armed: armed)
-        armed = nil
-        if let target { activate(target) } else { render() }
-    }
-
-    // MARK: Keys
 
     private func key(for event: NSEvent) -> Onboarding.Key? {
         switch Int(event.keyCode) {
@@ -230,15 +124,5 @@ private final class SetupView: NSView {
         }
         activate(target)
         return true
-    }
-
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        event.modifierFlags.contains(.command) && event.keyCode == UInt16(kVK_ANSI_W) && handle(event)
-    }
-
-    override func keyDown(with event: NSEvent) {
-        // Held keys repeat; act once per press.
-        if event.isARepeat { return }
-        if !handle(event) { super.keyDown(with: event) }
     }
 }

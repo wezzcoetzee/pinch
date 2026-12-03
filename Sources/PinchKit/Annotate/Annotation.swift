@@ -54,6 +54,20 @@ public struct IRect: Hashable, Sendable {
 
     /// Shrinks every side by `d` (grows when negative).
     public func inset(_ d: Int) -> IRect { IRect(x + d, y + d, w - 2 * d, h - 2 * d) }
+
+    /// The smallest rectangle holding both; an empty one adds nothing.
+    public func union(_ other: IRect) -> IRect {
+        if other.isEmpty { return self }
+        if isEmpty { return other }
+        let (nx, ny) = (min(x, other.x), min(y, other.y))
+        return IRect(nx, ny, max(right, other.right) - nx, max(bottom, other.bottom) - ny)
+    }
+
+    /// The pixels covering `r` (rounded outwards).
+    public static func covering(_ r: CGRect) -> IRect {
+        let (x0, y0) = (Int(r.minX.rounded(.down)), Int(r.minY.rounded(.down)))
+        return IRect(x0, y0, Int(r.maxX.rounded(.up)) - x0, Int(r.maxY.rounded(.up)) - y0)
+    }
 }
 
 // MARK: - Colour
@@ -284,6 +298,38 @@ public struct Annotation: Sendable {
         return IRect(
             Int(at.x), Int(at.y), max(TextMetrics.width(text, px: px), 1) + caretRoom, Int(px * 1.3)
         )
+    }
+
+    /// Every screen pixel `draw` can change, generously: the shape's points grown by the
+    /// widest stroke, arrowhead, badge ring or text halo it may draw. The overlay repaints
+    /// only this much of a shape in progress.
+    public func bounds() -> IRect {
+        func around(_ points: [CGPoint], _ reach: CGFloat) -> IRect {
+            let xs = points.map(\.x), ys = points.map(\.y)
+            guard let x0 = xs.min(), let x1 = xs.max(), let y0 = ys.min(), let y1 = ys.max() else {
+                return IRect(0, 0, 0, 0)
+            }
+            let pad = reach + 2
+            return IRect.covering(CGRect(x: x0 - pad, y: y0 - pad, width: x1 - x0 + 2 * pad, height: y1 - y0 + 2 * pad))
+        }
+        switch shape {
+        case .rect(let a, let b), .oval(let a, let b), .mosaic(let a, let b):
+            return around([a, b], size)
+        case .arrow(let a, let b):
+            // The head's half-width is 0.55 of its length, at most `max(size * 4, 14 * scale)`.
+            return around([a, b], max(size, 0.55 * max(size * 4, 14 * scale)))
+        case .pen(let points):
+            return around(points, size)
+        case .marker(let points):
+            // A square cap of half a 4x-wide stroke reaches out diagonally.
+            return around(points, size * 2 * 2.0.squareRoot())
+        case .step(let at, _):
+            return around([at], stepRadius + 3 * scale)
+        case .text:
+            guard let box = labelBox() else { return IRect(0, 0, 0, 0) }
+            // Room for descenders, the halo and the caret.
+            return box.inset(-(Int((labelPx * 0.3).rounded(.up)) + 2 * max(Int(scale.rounded()), 1) + 2))
+        }
     }
 
     /// Moves a text label so it starts at pixel column `x`, keeping its row. No-op for other shapes.

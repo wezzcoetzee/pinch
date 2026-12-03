@@ -2,7 +2,8 @@ import Foundation
 
 /// User settings, read from `~/.config/pinch/config.toml` (or
 /// `$XDG_CONFIG_HOME/pinch/config.toml`). Today that is only the global
-/// shortcuts; anything the file leaves out keeps its default.
+/// shortcuts, which the Settings window writes; anything the file leaves out
+/// keeps its default.
 public struct Config: Equatable, Sendable {
     /// Action id to shortcut, e.g. `capture = "ctrl+shift+2"`.
     /// An empty string turns that action's shortcut off.
@@ -72,17 +73,28 @@ extension Config {
     }
 
     /// Sets one shortcut in the config file, keeping the rest of it (comments
-    /// included) as the user wrote it.
+    /// included) as the user wrote it. Nil turns the shortcut off.
     public static func setShortcut(
         _ id: String,
-        to shortcut: Shortcut,
+        to shortcut: Shortcut?,
+        template: String = Config.template,
+        at url: URL = path()
+    ) throws {
+        try setShortcuts([(id, shortcut)], template: template, at: url)
+    }
+
+    /// Sets several shortcuts in one write, as `setShortcut` does each.
+    public static func setShortcuts(
+        _ changes: [(id: String, shortcut: Shortcut?)],
         template: String = Config.template,
         at url: URL = path()
     ) throws {
         try createIfMissing(template: template, at: url)
         let text = try String(contentsOf: url, encoding: .utf8)
         _ = try parse(text)  // refuse to rewrite a file we can't read
-        let edited = settingShortcut(id, to: shortcut.text, in: text)
+        let edited = changes.reduce(text) { text, change in
+            settingShortcut(change.id, to: change.shortcut?.text ?? "", in: text)
+        }
         try edited.write(to: url, atomically: true, encoding: .utf8)
     }
 

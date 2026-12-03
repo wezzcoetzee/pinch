@@ -61,7 +61,8 @@ final class OverlayView: NSView, @preconcurrency NSTextInputClient {
         layers = OverlayLayers(index: index, screen: screen)
         let size = layers.root.bounds.size
         super.init(frame: NSRect(origin: .zero, size: size))
-        // A layer-hosting view: the layer tree is ours, AppKit leaves its geometry alone.
+        // A layer-hosting view: the layer tree is ours, though AppKit sets
+        // `isGeometryFlipped` on it to match `isFlipped` (OverlayLayers expects that).
         layer = layers.root
         wantsLayer = true
         layerContentsRedrawPolicy = .never

@@ -26,6 +26,20 @@ private final class FakeBackend: HotKeyBackend {
 @Suite struct HotKeyTests {
     private func shortcut(_ text: String) throws -> Shortcut { try Shortcut(parsing: text) }
 
+    @Test func sharesOnlyKeysThatSwitchedOffMacOSShortcutsHold() throws {
+        let ctrl = UInt32(controlKey)
+        let ctrl1 = try shortcut("ctrl+1")
+        let desktop1 = SystemShortcut(code: UInt32(kVK_ANSI_1), modifiers: ctrl, enabled: false)
+        // macOS adds bits beyond the four modifiers to some entries.
+        let desktop1WithExtraBits = SystemShortcut(code: desktop1.code, modifiers: ctrl | 0x80_0000, enabled: false)
+
+        #expect(SystemShortcut.onlyDormant(holding: ctrl1, in: [desktop1]))
+        #expect(SystemShortcut.onlyDormant(holding: ctrl1, in: [desktop1WithExtraBits]))
+        #expect(!SystemShortcut.onlyDormant(holding: ctrl1, in: []))
+        #expect(!SystemShortcut.onlyDormant(holding: ctrl1, in: [SystemShortcut(code: desktop1.code, modifiers: ctrl, enabled: true)]))
+        #expect(!SystemShortcut.onlyDormant(holding: try shortcut("ctrl+shift+1"), in: [desktop1]))
+    }
+
     @Test func parsesTheDocumentedSpellings() throws {
         let ctrlShift1 = try shortcut("ctrl+shift+1")
         #expect(ctrlShift1.modifiers == [.control, .shift])
