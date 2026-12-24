@@ -260,7 +260,8 @@ public final class AppController: NSObject, NSApplicationDelegate {
         let notice: Notice?
         switch export {
         case let .copy(image):
-            notice = Exporter.copy(image)
+            copy(image)
+            notice = nil
         case let .save(image):
             save(image)
             notice = nil
@@ -291,6 +292,12 @@ public final class AppController: NSObject, NSApplicationDelegate {
             setup?.show()
         }
         if let notice { notify(notice) }
+    }
+
+    /// Copies `image` to the clipboard in the background so encoding a large PNG doesn't stall the UI.
+    private func copy(_ image: CGImage) {
+        let job = Handoff(image: image)
+        inBackground(.busy("Copying…")) { Exporter.copy(job.image) }
     }
 
     /// Saves `image` to the Desktop in the background.
@@ -355,7 +362,7 @@ public final class AppController: NSObject, NSApplicationDelegate {
     /// The commands a pin leaves to the app. The rest it does itself.
     private func run(_ command: PinCommand, on pin: Pin) {
         switch command {
-        case .copy: notify(Exporter.copy(pin.image))
+        case .copy: copy(pin.image)
         case .copyText: recogniseText(pin.image)
         case .save: save(pin.image)
         case .close:

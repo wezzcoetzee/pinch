@@ -107,7 +107,7 @@ final class OverlayView: NSView, @preconcurrency NSTextInputClient {
 
     private func moved(_ event: NSEvent) {
         let (index, p) = (index, pixel(event))
-        overlay.input(event.modifierFlags) { $0.onMove(index, p); return .continue }
+        overlay.input(event.modifierFlags, coalesce: true) { $0.onMove(index, p); return .continue }
     }
 
     override func mouseExited(with event: NSEvent) {

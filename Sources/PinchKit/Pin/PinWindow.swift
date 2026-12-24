@@ -66,7 +66,7 @@ final class PinLayers {
         }
     }
 
-    func setImage(_ image: CGImage) {
+    func setImage(_ image: CGImage?) {
         picture.contents = image
     }
 
@@ -266,7 +266,7 @@ public final class Pin: NSObject, NSWindowDelegate {
 
         panel.title = "Pin"
         panel.isReleasedWhenClosed = false
-        panel.isOpaque = false
+        panel.isOpaque = !model.dimmed
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
@@ -307,7 +307,10 @@ public final class Pin: NSObject, NSWindowDelegate {
                 floating?.hud.close()
                 floating = nil
                 panel.orderOut(nil)
+                // Drop the GPU texture reference while the pin is hidden.
+                layers.setImage(nil)
             } else {
+                layers.setImage(image)
                 panel.orderFrontRegardless()
             }
         }
@@ -336,6 +339,7 @@ public final class Pin: NSObject, NSWindowDelegate {
         expiry = nil
         floating?.hud.close()
         floating = nil
+        layers.setImage(nil)
         panel.delegate = nil
         panel.orderOut(nil)
         panel.contentView = nil
@@ -439,6 +443,7 @@ public final class Pin: NSObject, NSWindowDelegate {
     /// Brings the layers, the window's fade, the floating readout and the timer up to date
     /// with the model. Call after anything that may have changed them.
     private func refresh() {
+        panel.isOpaque = !model.dimmed
         panel.alphaValue = model.opacity
         let scale = panel.backingScaleFactor
         let size = view.bounds.size

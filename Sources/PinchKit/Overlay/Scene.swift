@@ -101,63 +101,125 @@ public enum Outcome: @unchecked Sendable {
 
 // MARK: - Screen
 
-/// A monitor's frozen pixels, RGBA8 premultiplied, in the screen's device pixels.
+/// A monitor's frozen pixels, in the screen's device pixels.
+/// Keeps the original `CGImage` directly (zero full-screen CPU copy on capture) and
+/// reads only the regions needed for exports, the loupe, or single-pixel colour picks.
 public final class Pixels: @unchecked Sendable {
     public let width: Int
     public let height: Int
-    /// The one copy of the screen: RGBA rows, top row first, every pixel opaque. `image` shares it.
-    private let context: CGContext
-    private let bytes: UnsafeMutableRawPointer
     private let image: CGImage
 
-    /// Redraws `image` into an RGBA8 sRGB buffer; nil for an empty image.
+    /// Lazily materialized RGBA8 sRGB buffer, allocated only if `color(x:y:)` is called
+    /// repeatedly on the same instance (e.g. full-image scans in tests). Normal interactive
+    /// capture never allocates it.
+    private let lock = NSLock()
+    private var colorReads = 0
+    private var backing: (context: CGContext, bytes: UnsafeMutableRawPointer)?
+
+    /// Wraps `image` without copying its pixels; nil for an empty image.
     public init?(_ image: CGImage) {
         let (width, height) = (image.width, image.height)
-        guard width > 0, height > 0,
-              let space = CGColorSpace(name: CGColorSpace.sRGB),
+        guard width > 0, height > 0 else { return nil }
+        self.width = width
+        self.height = height
+        self.image = image
+    }
+
+    /// The colour at (x, y), coordinates clamped to the image, as 0xRRGGBB.
+    public func color(x: Int, y: Int) -> UInt32 {
+        let cx = min(max(x, 0), width - 1)
+        let cy = min(max(y, 0), height - 1)
+        lock.lock()
+        if let backing {
+            let color = Self.readColor(from: backing, x: cx, y: cy)
+            lock.unlock()
+            return color
+        }
+        colorReads += 1
+        if colorReads > 4, let built = Self.makeBacking(from: image, width: width, height: height) {
+            backing = built
+            let color = Self.readColor(from: built, x: cx, y: cy)
+            lock.unlock()
+            return color
+        }
+        lock.unlock()
+        // Single-pixel sample: crop 1×1 into a 4-byte sRGB context over opaque black.
+        var pixel: (UInt8, UInt8, UInt8, UInt8) = (0, 0, 0, 255)
+        guard let cropped = image.cropping(to: CGRect(x: cx, y: cy, width: 1, height: 1)),
+              let space = Self.sRGB
+        else { return 0 }
+        withUnsafeMutableBytes(of: &pixel) { raw in
+            guard let base = raw.baseAddress,
+                  let ctx = CGContext(
+                      data: base, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                  )
+            else { return }
+            ctx.setFillColor(Self.opaqueBlack)
+            ctx.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+            ctx.interpolationQuality = .none
+            ctx.draw(cropped, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        return Ink.rgb(Int(pixel.0), Int(pixel.1), Int(pixel.2))
+    }
+
+    /// Draws the `rect` part of the picture at (0, 0) of `context` (a `PixelContext.make` bitmap
+    /// of at least that size). Pixels outside the screen are left untouched (or filled black if
+    /// `fillOutsideBlack` is true).
+    public func draw(_ rect: IRect, into context: CGContext) {
+        let from = rect.intersect(IRect(0, 0, width, height))
+        let (dx, dy) = (from.x - rect.x, from.y - rect.y)
+        let cols = min(from.w, context.width - dx)
+        let rows = min(from.h, context.height - dy)
+        guard cols > 0, rows > 0 else { return }
+        lock.lock()
+        let cached = backing
+        lock.unlock()
+        if let cached, let target = context.data {
+            for row in 0..<rows {
+                let src = cached.bytes + (from.y + row) * cached.context.bytesPerRow + from.x * 4
+                memcpy(target + (dy + row) * context.bytesPerRow + dx * 4, src, cols * 4)
+            }
+            return
+        }
+        guard let cropped = image.cropping(to: CGRect(x: from.x, y: from.y, width: cols, height: rows)) else { return }
+        context.saveGState()
+        context.setFillColor(Self.opaqueBlack)
+        context.fill(CGRect(x: dx, y: dy, width: cols, height: rows))
+        // `PixelContext` is flipped (y down); flip back locally so row 0 of `cropped` lands at `dy`.
+        context.translateBy(x: CGFloat(dx), y: CGFloat(dy + rows))
+        context.scaleBy(x: 1, y: -1)
+        context.interpolationQuality = .none
+        context.draw(cropped, in: CGRect(x: 0, y: 0, width: cols, height: rows))
+        context.restoreGState()
+    }
+
+    /// The whole picture, for the window layer's base layer.
+    public var cgImage: CGImage? { image }
+
+    private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)
+    private static let opaqueBlack = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
+
+    private static func readColor(from backing: (context: CGContext, bytes: UnsafeMutableRawPointer), x: Int, y: Int) -> UInt32 {
+        let row = backing.bytes.assumingMemoryBound(to: UInt8.self) + y * backing.context.bytesPerRow
+        let p = row + x * 4
+        return Ink.rgb(Int(p[0]), Int(p[1]), Int(p[2]))
+    }
+
+    private static func makeBacking(from image: CGImage, width: Int, height: Int) -> (context: CGContext, bytes: UnsafeMutableRawPointer)? {
+        guard let space = sRGB,
               let context = CGContext(
                   data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                   space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
               ),
               let bytes = context.data
         else { return nil }
-        // Draw over black so the picture is opaque whatever the capture said.
         let whole = CGRect(x: 0, y: 0, width: width, height: height)
-        context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1))
+        context.setFillColor(opaqueBlack)
         context.fill(whole)
         context.draw(image, in: whole)
-        // The image shares the context's buffer until the context is drawn on, which it never is.
-        guard let opaque = context.makeImage() else { return nil }
-        self.width = width
-        self.height = height
-        self.context = context
-        self.bytes = bytes
-        self.image = opaque
+        return (context, bytes)
     }
-
-    /// The colour at (x, y), coordinates clamped to the image, as 0xRRGGBB.
-    public func color(x: Int, y: Int) -> UInt32 {
-        let row = bytes.assumingMemoryBound(to: UInt8.self) + min(max(y, 0), height - 1) * context.bytesPerRow
-        let p = row + min(max(x, 0), width - 1) * 4
-        return Ink.rgb(Int(p[0]), Int(p[1]), Int(p[2]))
-    }
-
-    /// Draws the `rect` part of the picture at (0, 0) of `context` (a `PixelContext.make` bitmap
-    /// of at least that size).
-    public func draw(_ rect: IRect, into context: CGContext) {
-        let from = rect.intersect(IRect(0, 0, width, height))
-        let (dx, dy) = (from.x - rect.x, from.y - rect.y)
-        let cols = min(from.w, context.width - dx)
-        let rows = min(from.h, context.height - dy)
-        guard cols > 0, rows > 0, let target = context.data else { return }
-        for row in 0..<rows {
-            let src = bytes + (from.y + row) * self.context.bytesPerRow + from.x * 4
-            memcpy(target + (dy + row) * context.bytesPerRow + dx * 4, src, cols * 4)
-        }
-    }
-
-    /// The whole picture, for the window layer's base layer.
-    public var cgImage: CGImage? { image }
 }
 
 /// One monitor's frozen pixels and the window frames on it. The icons and
@@ -1231,6 +1293,20 @@ public final class Scene {
     public func exportImage() -> CGImage? { selection.flatMap { image(of: $0) } }
 
     private func image(of target: Selection) -> CGImage? {
+        let key = CropKey(screen: target.screen, rect: target.rect, revision: annotations.revision)
+        if let cached = crop, cached.key == key {
+            if current == nil { return cached.context.makeImage() }
+            // Copy from the already-composed crop instead of re-drawing every committed annotation.
+            guard let context = PixelContext.make(width: target.rect.w, height: target.rect.h),
+                  let src = cached.context.data, let dst = context.data
+            else { return nil }
+            let rowBytes = min(cached.context.bytesPerRow, context.bytesPerRow)
+            for row in 0..<target.rect.h {
+                memcpy(dst + row * context.bytesPerRow, src + row * cached.context.bytesPerRow, rowBytes)
+            }
+            current?.draw(into: context, origin: CGPoint(x: target.rect.x, y: target.rect.y), caret: false)
+            return context.makeImage()
+        }
         guard let context = compose(target.screen, target.rect) else { return nil }
         if let shape = current {
             shape.draw(into: context, origin: CGPoint(x: target.rect.x, y: target.rect.y), caret: false)

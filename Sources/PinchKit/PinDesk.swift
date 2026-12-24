@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 
 /// "pin" or "pins" for a count of `n`.
 func pinNoun(_ n: Int) -> String { n == 1 ? "pin" : "pins" }
@@ -56,6 +57,49 @@ struct PinScreens {
     }
 }
 
+/// A closed pin kept in compressed PNG form for Restore Last Pin, so a large closed
+/// pin doesn't hold tens of megabytes of uncompressed RGBA pixels while the app is idle.
+struct ClosedPin {
+    let at: CGPoint
+    let scale: CGFloat
+    let zoom: CGFloat
+    let locked: Bool
+    let opacity: CGFloat
+    /// PNG-compressed image bytes (typically 10–30× smaller than raw RGBA pixels).
+    let pngData: Data?
+    /// Used only if PNG encoding failed, so Restore still works.
+    private let fallbackImage: CGImage?
+
+    init(_ seed: PinSeed) {
+        at = seed.at
+        scale = seed.scale
+        zoom = seed.zoom
+        locked = seed.locked
+        opacity = seed.opacity
+        if let encoded = Exporter.pngData(seed.image) {
+            pngData = encoded
+            fallbackImage = nil
+        } else {
+            pngData = nil
+            fallbackImage = seed.image
+        }
+    }
+
+    func makeSeed() -> PinSeed? {
+        let image: CGImage? =
+            if let pngData,
+               let source = CGImageSourceCreateWithData(pngData as CFData, nil),
+               let decoded = CGImageSourceCreateImageAtIndex(source, 0, nil)
+            {
+                decoded
+            } else {
+                fallbackImage
+            }
+        guard let image else { return nil }
+        return PinSeed(image: image, at: at, scale: scale, zoom: zoom, locked: locked, opacity: opacity)
+    }
+}
+
 /// The open pins and the one most recently closed, with the rules that tie them together
 /// (Hide Pins, Close All Pins, Restore Last Pin) and what each says. Windows come from the caller, so this runs without a screen.
 @MainActor
@@ -63,8 +107,8 @@ final class PinDesk<P: PinHandle> {
     private(set) var pins: [P] = []
     /// Whether the pins are out of sight (Hide Pins), still open.
     private(set) var hidden = false
-    /// The last closed pin, for Restore Last Pin.
-    private(set) var closed: PinSeed?
+    /// The last closed pin, compressed in memory for Restore Last Pin.
+    private(set) var closed: ClosedPin?
     /// Whether a pin has opened since launch: only the first one explains how to use pins.
     private var explained = false
     private let screens: PinScreens
@@ -92,8 +136,8 @@ final class PinDesk<P: PinHandle> {
 
     /// Brings the last closed pin back, fitted to the screen it was on. A failure keeps it.
     func restore(make: (PinSeed) -> P?) -> Notice {
-        guard let seed = closed else { return .problem("No closed pin to restore") }
-        guard let notice = open(screens.fit(seed), make: make) else {
+        guard let archived = closed else { return .problem("No closed pin to restore") }
+        guard let seed = archived.makeSeed(), let notice = open(screens.fit(seed), make: make) else {
             return .problem("Couldn't restore the pin")
         }
         closed = nil
@@ -102,11 +146,11 @@ final class PinDesk<P: PinHandle> {
 
     // MARK: Closing
 
-    /// Closes `pin`, keeping its seed for Restore. `restoreKeys` says what brings it back.
+    /// Closes `pin`, keeping its seed compressed for Restore. `restoreKeys` says what brings it back.
     @discardableResult
     func close(_ pin: P, restoreKeys: String) -> Notice? {
         guard let index = pins.firstIndex(where: { $0 === pin }) else { return nil }
-        closed = pins.remove(at: index).seed()
+        closed = ClosedPin(pins.remove(at: index).seed())
         pin.close()
         return .plain("Pin closed · \(restoreKeys) brings it back")
     }
@@ -120,7 +164,7 @@ final class PinDesk<P: PinHandle> {
             guard locked > 0 else { return .problem("No pins to close") }
             return .problem("\(locked) locked \(pinNoun(locked)) kept · unlock \(locked == 1 ? "it" : "them") to close")
         }
-        closed = last.seed()
+        closed = ClosedPin(last.seed())
         pins.filter { !$0.locked }.forEach { $0.close() }
         pins.removeAll { !$0.locked }
         setHidden(false)
@@ -135,6 +179,7 @@ final class PinDesk<P: PinHandle> {
     func closeEverything() {
         pins.forEach { $0.close() }
         pins = []
+        closed = nil
     }
 
     // MARK: Hiding
