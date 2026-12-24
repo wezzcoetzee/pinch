@@ -255,8 +255,15 @@ public struct Annotation: Sendable {
         case .oval(let a, _): shape = .oval(a, p)
         case .arrow(let a, _): shape = .arrow(a, p)
         case .mosaic(let a, _): shape = .mosaic(a, p)
-        case .pen(let points): shape = .pen(points + [p])
-        case .marker(let points): shape = .marker(points + [p])
+        case .pen(var points):
+            // Drop the enum's reference before appending so Swift mutates in place (O(1) instead of O(N)).
+            shape = .pen([])
+            points.append(p)
+            shape = .pen(points)
+        case .marker(var points):
+            shape = .marker([])
+            points.append(p)
+            shape = .marker(points)
         case .step, .text: break
         }
     }
@@ -501,12 +508,28 @@ public struct Annotation: Sendable {
             let (bx, by) = (x - halo, top - halo)
             let bw = TextMetrics.width(text, px: px) + 2 * halo + 2
             let bh = Int((px * 1.4).rounded(.up)) + 2 * halo
+            // Rasterise the glyph coverage once, then dilate across the ring offsets in memory
+            // instead of allocating and rasterising 16 separate CoreText bitmaps.
+            let base = TextPainter.coverage(
+                text, px: px, x: x - bx, top: top - by, width: bw, height: bh
+            )
             var mask = [UInt8](repeating: 0, count: max(bw * bh, 0))
-            for (dx, dy) in offsets {
-                let stamp = TextPainter.coverage(
-                    text, px: px, x: x + dx - bx, top: top + dy - by, width: bw, height: bh
-                )
-                for i in stamp.indices { mask[i] = max(mask[i], stamp[i]) }
+            if base.count == bw * bh {
+                for sy in 0..<bh {
+                    let srcRow = sy * bw
+                    for sx in 0..<bw {
+                        let c = base[srcRow + sx]
+                        guard c > 0 else { continue }
+                        for (dx, dy) in offsets {
+                            let tx = sx + dx
+                            let ty = sy + dy
+                            if tx >= 0, tx < bw, ty >= 0, ty < bh {
+                                let dst = ty * bw + tx
+                                if c > mask[dst] { mask[dst] = c }
+                            }
+                        }
+                    }
+                }
             }
             let ink = Ink.channels(haloColor)
             let opacity = Self.haloOpacity(halo)

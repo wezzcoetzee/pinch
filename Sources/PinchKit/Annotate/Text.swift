@@ -5,19 +5,46 @@ import CoreText
 // (SF) text into a pixel bitmap. Measuring and drawing share one font and one
 // layout, so hit-testing, layout and pixels agree.
 
-public enum TextWeight: Sendable {
+public enum TextWeight: Hashable, Sendable {
     case regular, semibold, bold
+}
+
+/// Caches `CTFont` instances by size and weight so repeated text measurements and
+/// loupe/chrome draws don't look up the system font descriptor on every call.
+private final class FontCache: @unchecked Sendable {
+    static let shared = FontCache()
+    private struct Key: Hashable {
+        let pxBits: UInt64
+        let weight: TextWeight
+    }
+    private let lock = NSLock()
+    private var entries: [Key: CTFont] = [:]
+
+    func font(px: CGFloat, weight: TextWeight) -> CTFont {
+        let key = Key(pxBits: Double(px).bitPattern, weight: weight)
+        lock.lock()
+        if let cached = entries[key] {
+            lock.unlock()
+            return cached
+        }
+        lock.unlock()
+        let appKitWeight: NSFont.Weight = switch weight {
+        case .regular: .regular
+        case .semibold: .semibold
+        case .bold: .bold
+        }
+        let created = NSFont.systemFont(ofSize: px, weight: appKitWeight) as CTFont
+        lock.lock()
+        entries[key] = created
+        lock.unlock()
+        return created
+    }
 }
 
 /// The system font at `px` pixels per em. SF is a variable font; AppKit picks the
 /// point on its weight axis.
 private func font(px: CGFloat, weight: TextWeight) -> CTFont {
-    let appKitWeight: NSFont.Weight = switch weight {
-    case .regular: .regular
-    case .semibold: .semibold
-    case .bold: .bold
-    }
-    return NSFont.systemFont(ofSize: px, weight: appKitWeight) as CTFont
+    FontCache.shared.font(px: px, weight: weight)
 }
 
 private func line(_ text: String, px: CGFloat, weight: TextWeight) -> CTLine {

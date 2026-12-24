@@ -3,17 +3,38 @@ import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 
+/// Provides uncompressed TIFF data lazily on demand from already-encoded PNG bytes,
+/// so copying a large capture doesn't eagerly allocate and push ~50+ MB of TIFF to pboard
+/// when the receiving app only reads PNG.
+private final class LazyTIFFProvider: NSObject, NSPasteboardItemDataProvider {
+    private let png: Data
+
+    init(png: Data) {
+        self.png = png
+    }
+
+    func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {
+        guard type == .tiff else { return }
+        autoreleasepool {
+            if let tiff = NSBitmapImageRep(data: png)?.tiffRepresentation {
+                item.setData(tiff, forType: .tiff)
+            }
+        }
+    }
+}
+
 /// Getting a finished capture out: the clipboard and the Desktop. Every method returns the `Notice` the HUD shows; none touches UI,
 /// so all are testable against a private `NSPasteboard` and a temp directory.
 public enum Exporter {
-    /// Puts `image` on the pasteboard as PNG (and TIFF for apps that want it).
+    /// Puts `image` on the pasteboard as PNG, with TIFF promised lazily for apps that want it.
     /// "Copied W × H" on success, problem "Couldn't copy" otherwise.
     public static func copy(_ image: CGImage, to pasteboard: NSPasteboard = .general) -> Notice {
-        guard let png = pngData(image),
-              let tiff = NSBitmapImageRep(cgImage: image).tiffRepresentation
-        else { return .problem("Couldn't copy") }
+        guard let png = pngData(image) else { return .problem("Couldn't copy") }
+        let item = NSPasteboardItem()
+        item.setData(png, forType: .png)
+        item.setDataProvider(LazyTIFFProvider(png: png), forTypes: [.tiff])
         pasteboard.clearContents()
-        guard pasteboard.setData(png, forType: .png), pasteboard.setData(tiff, forType: .tiff) else {
+        guard pasteboard.writeObjects([item]) else {
             return .problem("Couldn't copy")
         }
         return .success("Copied \(image.width) × \(image.height)")
@@ -68,11 +89,11 @@ public enum Exporter {
 
     /// "Pinch 2026-12-02 at 09.30.05" for `date`, local time.
     static func stamp(_ date: Date) -> String {
-        let format = DateFormatter()
-        format.locale = Locale(identifier: "en_US_POSIX")
-        format.timeZone = .current
-        format.dateFormat = "'Pinch' yyyy-MM-dd 'at' HH.mm.ss"
-        return format.string(from: date)
+        let c = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        return String(
+            format: "Pinch %04d-%02d-%02d at %02d.%02d.%02d",
+            c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0, c.second ?? 0
+        )
     }
 
     /// Writes `image` as PNG through a uniquely named hidden temporary file beside `url`,
@@ -80,11 +101,19 @@ public enum Exporter {
     /// the temporary file is removed on failure. Never replaces an existing file: that
     /// throws `EEXIST`, so concurrent saves can't overwrite each other.
     static func writePNG(_ image: CGImage, to url: URL) throws {
-        guard let png = pngData(image) else { throw CocoaError(.fileWriteUnknown) }
         let temp = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString).part")
+        // Create the temp file first so permission/missing-directory errors surface with
+        // their real Cocoa/POSIX error code before streaming the PNG directly to disk.
+        try Data().write(to: temp, options: .withoutOverwriting)
         do {
-            try png.write(to: temp)
-            guard renamex_np(temp.path, url.path, UInt32(RENAME_EXCL)) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            guard let destination = CGImageDestinationCreateWithURL(
+                temp as CFURL, UTType.png.identifier as CFString, 1, nil
+            ) else { throw CocoaError(.fileWriteUnknown) }
+            CGImageDestinationAddImage(destination, image, nil)
+            guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
+            guard renamex_np(temp.path, url.path, UInt32(RENAME_EXCL)) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
         } catch {
             try? FileManager.default.removeItem(at: temp)
             throw error
@@ -122,7 +151,7 @@ public enum Exporter {
         return "Copied “\(trimmed)\(more)” · \(lines.count) \(unit)"
     }
 
-    private static func pngData(_ image: CGImage) -> Data? {
+    static func pngData(_ image: CGImage) -> Data? {
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)
         else { return nil }

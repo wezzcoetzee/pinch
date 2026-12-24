@@ -71,22 +71,54 @@ enum Loupe {
         return IRect(x, y, w, h)
     }
 
+    /// Pre-renders the static chrome of the loupe (drop shadow, rounded panel, and white grid plate)
+    /// once per scale so mouse moves only repaint the magnified pixel grid and text.
+    static func makeShell(width: Int, height: Int, frame: IRect, columns cols: Int, scale: CGFloat) -> CGImage? {
+        guard let context = PixelContext.make(width: width, height: height) else { return nil }
+        let ui = { (points: CGFloat) in Toolbar.ui(points, scale) }
+        let (cell, pad, edge) = (ui(Self.cell), ui(Self.pad), Chrome.hairline(scale: scale))
+        Chrome.shadow(context, frame, radius: CGFloat(ui(10)), scale: scale)
+        Chrome.drawPanel(context, frame, radius: CGFloat(ui(10)), edge: edge)
+        let grid = IRect(frame.x + pad, frame.y + pad, cols * cell, rows * cell)
+        let radius = ui(Self.radius)
+        Chrome.round(context, grid.inset(-edge), radius: CGFloat(radius + edge), color: Ink.white)
+        return context.makeImage()
+    }
+
     /// Draws the loupe for the cursor at `center` into `frame`, sampling `pixels`. Whatever
     /// lies outside the screen reads as black. `context` is a `PixelContext.make` bitmap
     /// with no further transform, and `frame` is in its pixels: the grid is written
     /// straight into its bytes, as a few thousand Core Graphics fills per move cost more
     /// than the rest of the overlay.
     static func draw(
-        into context: CGContext, pixels: Pixels, center: Px, frame: IRect, columns cols: Int, scale: CGFloat
+        into context: CGContext, pixels: Pixels, center: Px, frame: IRect, columns cols: Int, scale: CGFloat,
+        shell: CGImage? = nil, sampleContext: CGContext? = nil
     ) {
         guard let bitmap = PixelBuffer(context) else { return }
         let ui = { (points: CGFloat) in Toolbar.ui(points, scale) }
         let (cell, pad, edge) = (ui(Self.cell), ui(Self.pad), Chrome.hairline(scale: scale))
         let (width, height) = (cols * cell, rows * cell)
-        func at(_ x: Int, _ y: Int) -> UInt32 {
-            x >= 0 && y >= 0 && x < pixels.width && y < pixels.height ? pixels.color(x: x, y: y) : 0
+
+        // Sample the `cols × rows` patch around `center` in one small crop rather than
+        // triggering a full-screen CPU copy of `pixels`.
+        let patchContext = sampleContext ?? PixelContext.make(width: cols, height: rows)
+        if let patchContext {
+            patchContext.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1))
+            patchContext.fill(CGRect(x: 0, y: 0, width: cols, height: rows))
+            pixels.draw(IRect(center.x - cols / 2, center.y - rows / 2, cols, rows), into: patchContext)
         }
-        let color = at(center.x, center.y)
+        let patchBuffer = patchContext.flatMap(PixelBuffer.init)
+        func sample(_ col: Int, _ row: Int) -> UInt32 {
+            if let patchBuffer {
+                let i = patchBuffer.offset(col, row)
+                return Ink.rgb(Int(patchBuffer.bytes[i]), Int(patchBuffer.bytes[i + 1]), Int(patchBuffer.bytes[i + 2]))
+            }
+            let (sx, sy) = (center.x + col - cols / 2, center.y + row - rows / 2)
+            return sx >= 0 && sy >= 0 && sx < pixels.width && sy < pixels.height ? pixels.color(x: sx, y: sy) : 0
+        }
+
+        let (midCol, midRow) = (cols / 2, rows / 2)
+        let color = sample(midCol, midRow)
         let (hex, rgb) = (Ink.hex(color), Ink.rgbString(color))
         let coords = "\(center.x), \(center.y)"
         // The text rows start and end `edge` inside the grid, which puts the swatch's
@@ -95,15 +127,23 @@ enum Loupe {
         let (px, small) = (text * scale, Self.small * scale)
         let (x, y) = (frame.x, frame.y)
 
-        Chrome.shadow(context, frame, radius: CGFloat(ui(10)), scale: scale)
-        Chrome.drawPanel(context, frame, radius: CGFloat(ui(10)), edge: edge)
-
         let grid = IRect(x + pad, y + pad, width, height)
         let radius = ui(Self.radius)
-        // The white edge, as a plate under the grid so it follows the rounded corners.
-        Chrome.round(context, grid.inset(-edge), radius: CGFloat(radius + edge), color: Ink.white)
+        if let shell {
+            // `context` is flipped; undo flip to blit the pre-rendered static shell 1:1.
+            context.saveGState()
+            context.translateBy(x: 0, y: CGFloat(context.height))
+            context.scaleBy(x: 1, y: -1)
+            context.interpolationQuality = .none
+            context.draw(shell, in: CGRect(x: 0, y: 0, width: context.width, height: context.height))
+            context.restoreGState()
+        } else {
+            Chrome.shadow(context, frame, radius: CGFloat(ui(10)), scale: scale)
+            Chrome.drawPanel(context, frame, radius: CGFloat(ui(10)), edge: edge)
+            // The white edge, as a plate under the grid so it follows the rounded corners.
+            Chrome.round(context, grid.inset(-edge), radius: CGFloat(radius + edge), color: Ink.white)
+        }
         func cellAt(_ col: Int, _ row: Int) -> IRect { IRect(grid.x + col * cell, grid.y + row * cell, cell, cell) }
-        func sample(_ col: Int, _ row: Int) -> UInt32 { at(center.x + col - cols / 2, center.y + row - rows / 2) }
         for row in 0..<rows {
             for col in 0..<cols {
                 let (r, color) = (cellAt(col, row), sample(col, row))
@@ -115,18 +155,19 @@ enum Loupe {
         }
         // The crosshair: a tint, with a 1 px line along both sides of each cell in
         // whichever of black and white contrasts with that cell.
-        let (midCol, midRow) = (cols / 2, rows / 2)
-        let alongRow = (0..<cols).filter { $0 != midCol }.map { (col: $0, row: midRow, alongX: true) }
-        let alongCol = (0..<rows).filter { $0 != midRow }.map { (col: midCol, row: $0, alongX: false) }
-        for (col, row, alongX) in alongRow + alongCol {
-            let r = cellAt(col, row)
-            let line = Ink.isLight(sample(col, row)) ? 0 : Ink.white
+        for col in 0..<cols where col != midCol {
+            let r = cellAt(col, midRow)
+            let line = Ink.isLight(sample(col, midRow)) ? 0 : Ink.white
             bitmap.tint(r, Chrome.accent, alpha: crosshairTint)
-            let sides = alongX
-                ? (IRect(r.x, r.y, cell, 1), IRect(r.x, r.bottom - 1, cell, 1))
-                : (IRect(r.x, r.y, 1, cell), IRect(r.right - 1, r.y, 1, cell))
-            bitmap.fill(sides.0, line)
-            bitmap.fill(sides.1, line)
+            bitmap.fill(IRect(r.x, r.y, cell, 1), line)
+            bitmap.fill(IRect(r.x, r.bottom - 1, cell, 1), line)
+        }
+        for row in 0..<rows where row != midRow {
+            let r = cellAt(midCol, row)
+            let line = Ink.isLight(sample(midCol, row)) ? 0 : Ink.white
+            bitmap.tint(r, Chrome.accent, alpha: crosshairTint)
+            bitmap.fill(IRect(r.x, r.y, 1, cell), line)
+            bitmap.fill(IRect(r.right - 1, r.y, 1, cell), line)
         }
         let centre = cellAt(midCol, midRow)
         Chrome.outline(context, centre.inset(-edge), thickness: edge, color: Chrome.panel)

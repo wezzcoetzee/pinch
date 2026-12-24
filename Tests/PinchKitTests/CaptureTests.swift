@@ -119,6 +119,12 @@ private func temporaryDirectory(_ name: String) throws -> URL {
         let notice = Exporter.copy(solid(4, 3), to: pasteboard)
         #expect(notice == .success("Copied 4 × 3"))
         #expect(pasteboard.data(forType: .png) != nil)
+        // TIFF is promised lazily and materialised on demand for apps that ask for it.
+        if let tiff = pasteboard.data(forType: .tiff), let rep = NSBitmapImageRep(data: tiff) {
+            #expect((rep.pixelsWide, rep.pixelsHigh) == (4, 3))
+        } else {
+            Issue.record("expected lazy TIFF data on demand")
+        }
         #expect(Exporter.copyText("hi", message: "Copied hi", to: pasteboard) == .success("Copied hi"))
         #expect(pasteboard.string(forType: .string) == "hi")
     }

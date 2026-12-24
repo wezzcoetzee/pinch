@@ -84,6 +84,7 @@ private final class FakePin: PinHandle {
         #expect(notice == .plain("Pin closed · ⌃3 brings it back"))
         #expect(first.isClosed && desk.pins.isEmpty)
         #expect(desk.closed?.at == CGPoint(x: 30, y: 40) && desk.closed?.locked == true)
+        #expect(desk.closed?.pngData != nil)
     }
 
     @Test func restoreFitsTheSeedToTheScreenAndForgetsIt() {
@@ -191,8 +192,9 @@ private final class FakePin: PinHandle {
     @Test func quittingClosesEveryWindow() {
         let desk = desk()
         let pins = [open(desk), open(desk, locked: true)]
+        desk.close(pins[0], restoreKeys: "")
         desk.closeEverything()
-        #expect(pins.allSatisfy(\.isClosed) && desk.pins.isEmpty)
+        #expect(pins.allSatisfy(\.isClosed) && desk.pins.isEmpty && desk.closed == nil)
     }
 
     // MARK: Menu

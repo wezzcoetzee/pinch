@@ -30,6 +30,8 @@ final class Overlay: NSObject, NSWindowDelegate {
     private var closed = false
     /// Where the input method was last told the text starts, to notice when it changes.
     private var typed: ScreenPoint?
+    /// Whether a coalesced paint is already queued for this runloop turn.
+    private var flushScheduled = false
 
     /// Freezes `shots` into one window each, and shows them. `frames` are the windows
     /// the pointer can snap to, in global points.
@@ -140,11 +142,17 @@ final class Overlay: NSObject, NSWindowDelegate {
     var typing: ScreenPoint? { scene.typing }
 
     /// Runs one input event through the scene, repaints what it changed and passes on
-    /// what ends the capture.
-    func input(_ flags: NSEvent.ModifierFlags, _ body: (Scene) -> Outcome) {
+    /// what ends the capture. Pointer moves coalesce to one paint per runloop turn so
+    /// high-polling mice don't redraw redundantly before WindowServer composites.
+    func input(_ flags: NSEvent.ModifierFlags, coalesce: Bool = false, _ body: (Scene) -> Outcome) {
         guard !closed else { return }
         scene.mods = Modifiers(flags)
-        deliver(body(scene))
+        let outcome = body(scene)
+        if case .continue = outcome {
+            if coalesce { scheduleFlush() } else { flush() }
+        } else {
+            onFinish(outcome)
+        }
     }
 
     /// Text an input method committed.
@@ -158,9 +166,20 @@ final class Overlay: NSObject, NSWindowDelegate {
         if case .continue = outcome { flush() } else { onFinish(outcome) }
     }
 
+    private func scheduleFlush() {
+        guard !flushScheduled else { return }
+        flushScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.closed else { return }
+            self.flushScheduled = false
+            self.flush()
+        }
+    }
+
     /// Repaints the screens the scene changed, and keeps the pointer and the input
     /// method in step with it.
     private func flush() {
+        flushScheduled = false
         for index in scene.takeDirty() { views[index].layers.update(scene) }
         syncCursor()
         if scene.typing != typed {

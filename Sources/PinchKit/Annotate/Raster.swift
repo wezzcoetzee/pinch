@@ -76,18 +76,27 @@ enum Raster {
         for by in stride(from: y0, to: y1, by: block) {
             for bx in stride(from: x0, to: x1, by: block) {
                 let (ex, ey) = (min(bx + block, x1), min(by + block, y1))
-                var sum = [Int](repeating: 0, count: 4)
+                var (sr, sg, sb, sa) = (0, 0, 0, 0)
                 for y in by..<ey {
-                    for x in bx..<ex {
-                        let i = pixels.offset(x, y)
-                        for c in 0..<4 { sum[c] += Int(pixels.bytes[i + c]) }
+                    var i = pixels.offset(bx, y)
+                    for _ in bx..<ex {
+                        sr += Int(pixels.bytes[i])
+                        sg += Int(pixels.bytes[i + 1])
+                        sb += Int(pixels.bytes[i + 2])
+                        sa += Int(pixels.bytes[i + 3])
+                        i += 4
                     }
                 }
                 let n = (ex - bx) * (ey - by)
+                let (r, g, b, a) = (UInt8(sr / n), UInt8(sg / n), UInt8(sb / n), UInt8(sa / n))
                 for y in by..<ey {
-                    for x in bx..<ex {
-                        let i = pixels.offset(x, y)
-                        for c in 0..<4 { pixels.bytes[i + c] = UInt8(sum[c] / n) }
+                    var i = pixels.offset(bx, y)
+                    for _ in bx..<ex {
+                        pixels.bytes[i] = r
+                        pixels.bytes[i + 1] = g
+                        pixels.bytes[i + 2] = b
+                        pixels.bytes[i + 3] = a
+                        i += 4
                     }
                 }
             }

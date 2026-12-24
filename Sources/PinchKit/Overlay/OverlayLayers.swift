@@ -40,6 +40,8 @@ final class OverlayLayers {
     private let icons: Toolbar.Icons
     private let columns: Int
     private let loupeContext: CGContext?
+    private let loupeSampleContext: CGContext?
+    private let loupeShell: CGImage?
     private let loupeSize: (w: Int, h: Int)
     /// Room around the loupe's frame for its drop shadow.
     private let loupeMargin: Int
@@ -57,7 +59,15 @@ final class OverlayLayers {
         columns = Loupe.columns(scale: scale)
         loupeSize = Loupe.size(columns: columns, scale: scale)
         loupeMargin = Toolbar.ui(10, scale)
-        loupeContext = PixelContext.make(width: loupeSize.w + 2 * loupeMargin, height: loupeSize.h + 2 * loupeMargin)
+        let loupeW = loupeSize.w + 2 * loupeMargin
+        let loupeH = loupeSize.h + 2 * loupeMargin
+        loupeContext = PixelContext.make(width: loupeW, height: loupeH)
+        loupeSampleContext = PixelContext.make(width: columns, height: Loupe.rows)
+        loupeShell = Loupe.makeShell(
+            width: loupeW, height: loupeH,
+            frame: IRect(loupeMargin, loupeMargin, loupeSize.w, loupeSize.h),
+            columns: columns, scale: scale
+        )
         label = Patch(scale: scale)
         toolbar = Patch(scale: scale)
         pill = Patch(scale: scale)
@@ -253,7 +263,8 @@ final class OverlayLayers {
         // The frame in the bitmap's own pixels, which `Loupe.draw` writes straight into.
         let local = IRect(frame.x - area.x, frame.y - area.y, frame.w, frame.h)
         Loupe.draw(
-            into: context, pixels: screen.pixels, center: center, frame: local, columns: columns, scale: screen.scale)
+            into: context, pixels: screen.pixels, center: center, frame: local, columns: columns, scale: screen.scale,
+            shell: loupeShell, sampleContext: loupeSampleContext)
         loupe.contents = context.makeImage()
         loupe.frame = self.frame(of: area)
         loupe.isHidden = false
