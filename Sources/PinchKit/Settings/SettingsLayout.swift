@@ -50,10 +50,10 @@ extension Settings {
             shapes.append(.appIcon(IRect(left - ui(5), y - ui(5), icon, icon)))
             let headerX = left + ui(54)
             if let version = status.version {
-                shapes.append(.text("Settings", px: 20 * scale, weight: .semibold, x: headerX, top: y, Colors.white))
+                shapes.append(.text("Settings", px: 20 * scale, weight: .semibold, x: headerX, top: y, Colors.ink))
                 shapes.append(.text("Pinch \(version)", px: 12.5 * scale, weight: .regular, x: headerX, top: y + ui(25), Colors.hint))
             } else {
-                shapes.append(.text("Settings", px: 20 * scale, weight: .semibold, x: headerX, top: y + ui(9), Colors.white))
+                shapes.append(.text("Settings", px: 20 * scale, weight: .semibold, x: headerX, top: y + ui(9), Colors.ink))
             }
             y += ui(42)
 
@@ -112,7 +112,7 @@ extension Settings {
                 case .off: break
                 }
                 let titleTop = TextMetrics.centeredTop(boxY: y, boxH: rowH, px: titlePx)
-                shapes.append(.text(action.label, px: titlePx, weight: .semibold, x: textX, top: titleTop, Colors.white))
+                shapes.append(.text(action.label, px: titlePx, weight: .semibold, x: textX, top: titleTop, Colors.ink))
                 placeField(action, keys, session: session, rowY: y, rowH: rowH, right: right, scale: scale, hover: hover)
                 y += rowH
             }
@@ -134,9 +134,9 @@ extension Settings {
                 IRect(left, y + (recordingRowH - markSize) / 2, markSize, markSize)))
             if status.screenRecording {
                 let top = TextMetrics.centeredTop(boxY: y, boxH: recordingRowH, px: titlePx)
-                shapes.append(.text("Screen Recording is on", px: titlePx, weight: .semibold, x: textX, top: top, Colors.white))
+                shapes.append(.text("Screen Recording is on", px: titlePx, weight: .semibold, x: textX, top: top, Colors.ink))
             } else {
-                shapes.append(.text("Screen Recording is off", px: titlePx, weight: .semibold, x: textX, top: y + ui(8), Colors.white))
+                shapes.append(.text("Screen Recording is off", px: titlePx, weight: .semibold, x: textX, top: y + ui(8), Colors.ink))
                 shapes.append(.text(
                     "Captures only show your wallpaper", px: 12 * scale, weight: .regular, x: textX, top: y + ui(27), Colors.hint))
                 let label = "Open System Settings"
@@ -150,21 +150,21 @@ extension Settings {
             shapes.append(.fill(IRect(left, y, right - left, 1), Colors.divider))
             let loginRowH = ui(status.launchAtLogin == nil ? 50 : 42)
             if status.launchAtLogin == nil {
-                shapes.append(.text("Launch at Login", px: titlePx, weight: .semibold, x: textX, top: y + ui(8), Colors.white))
+                shapes.append(.text("Launch at Login", px: titlePx, weight: .semibold, x: textX, top: y + ui(8), Colors.ink))
                 shapes.append(.text("Only from Pinch.app", px: 12 * scale, weight: .regular, x: textX, top: y + ui(27), Colors.hint))
             } else {
                 let top = TextMetrics.centeredTop(boxY: y, boxH: loginRowH, px: titlePx)
-                shapes.append(.text("Launch at Login", px: titlePx, weight: .semibold, x: textX, top: top, Colors.white))
+                shapes.append(.text("Launch at Login", px: titlePx, weight: .semibold, x: textX, top: top, Colors.ink))
             }
             let track = IRect(right - ui(38), y + (loginRowH - ui(22)) / 2, ui(38), ui(22))
             let on = status.launchAtLogin == true
-            let trackColor = on ? Colors.green : Ink.blend(Colors.chip, Colors.white, alpha: lit(track) ? 40 : 24)
+            let trackColor = on ? Colors.accent : Ink.blend(Colors.chip, Colors.ink, alpha: lit(track) ? 40 : 24)
             shapes.append(.round(track, radius: CGFloat(track.h) / 2, status.launchAtLogin == nil ? Colors.chip : trackColor))
             let knob = ui(18)
             let knobX = on ? track.right - ui(2) - knob : track.x + ui(2)
             shapes.append(.round(
                 IRect(knobX, track.y + ui(2), knob, knob), radius: CGFloat(knob) / 2,
-                status.launchAtLogin == nil ? Ink.blend(Colors.panel, Colors.white, alpha: 80) : Colors.white))
+                status.launchAtLogin == nil ? Ink.blend(Colors.panel, Colors.ink, alpha: 80) : Colors.ink))
             if status.launchAtLogin != nil { buttons.append((track, .choice(.toggleLaunchAtLogin))) }
             y += loginRowH
             contentBottom = y
@@ -209,18 +209,14 @@ extension Settings {
             let radius = 7 * scale
             let edge = Chrome.hairline(scale: scale)
             let fill = !recording && (hover.map(field.contains) ?? false)
-                ? Ink.blend(Colors.chip, Colors.white, alpha: 16) : Colors.chip
+                ? Chrome.panelHover : recording ? Colors.accent : Colors.chip
 
-            let ring: UInt32? = recording ? Colors.accent : keys.isTaken ? Colors.orange : nil
+            let ring = keys.isTaken && !recording ? Colors.orange : Colors.ink
             if recording {
                 shapes.append(.round(field.inset(-ui(3)), radius: radius + 3 * scale, Ink.blend(Colors.panel, Colors.accent, alpha: 70)))
             }
-            if let ring {
-                shapes.append(.round(field, radius: radius, ring))
-                shapes.append(.round(field.inset(edge), radius: radius - CGFloat(edge), fill))
-            } else {
-                shapes.append(.round(field, radius: radius, fill))
-            }
+            shapes.append(.round(field, radius: radius, ring))
+            shapes.append(.round(field.inset(edge), radius: radius - CGFloat(edge), fill))
 
             let (text, color): (String, UInt32) =
                 if recording {
@@ -229,7 +225,7 @@ extension Settings {
                 } else {
                     switch keys {
                     case .off: ("Record Shortcut", Colors.caption)
-                    case .on(let s): (s.display, Colors.white)
+                    case .on(let s): (s.display, Colors.ink)
                     case .taken(let s): (s.display, Colors.orange)
                     }
                 }
@@ -241,11 +237,11 @@ extension Settings {
                 let side = ui(16)
                 let clear = IRect(field.right - ui(5) - side, field.y + (field.h - side) / 2, side, side)
                 let lit = hover.map(clear.contains) ?? false
-                shapes.append(.round(clear, radius: CGFloat(side) / 2, Ink.blend(fill, Colors.white, alpha: lit ? 90 : 40)))
+                shapes.append(.round(clear, radius: CGFloat(side) / 2, Ink.blend(fill, Colors.ink, alpha: lit ? 90 : 40)))
                 let glyphPx = 12 * scale
                 let glyphX = clear.x + (clear.w - TextMetrics.width("×", px: glyphPx)) / 2
                 let glyphTop = TextMetrics.centeredTop(boxY: clear.y, boxH: clear.h, px: glyphPx)
-                shapes.append(.text("×", px: glyphPx, weight: .semibold, x: glyphX, top: glyphTop, Colors.panel))
+                shapes.append(.text("×", px: glyphPx, weight: .semibold, x: glyphX, top: glyphTop, Colors.ink))
                 buttons.append((clear, .clear(action)))
             }
             buttons.append((field, .record(action)))

@@ -24,12 +24,13 @@ public enum ClipboardContent {
     /// The picture to pin: the image as it is, or a card drawn at `scale`.
     /// An image is pinned at `scale` too, as the screen it lands on shows it.
     public func card(scale: CGFloat, dark: Bool) -> PinCard? {
-        let image: CGImage? = switch self {
-        case .image(let image): image
-        case .text(let text): Cards.text(text, scale: scale, dark: dark)
-        case .color(let color): Cards.swatch(color, scale: scale, dark: dark)
+        let image: CGImage?
+        switch self {
+        case .image(let original): return PinCard(image: original, scale: scale, isCard: false)
+        case .text(let text): image = Cards.text(text, scale: scale, dark: dark)
+        case .color(let color): image = Cards.swatch(color, scale: scale, dark: dark)
         }
-        return image.map { PinCard(image: $0, scale: scale) }
+        return image.map { PinCard(image: $0, scale: scale, isCard: true) }
     }
 
     /// What to pin from `pasteboard`; nil when there is nothing to pin, which

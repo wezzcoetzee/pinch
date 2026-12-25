@@ -1,7 +1,6 @@
 import CoreGraphics
 
 // The pills at the bottom of the capture: a warning or notice, and the idle hint.
-// They share the HUD's shape (a capsule `Theme.pillHeight` tall, `Theme.pillText` text).
 
 enum Pill {
     /// A rounded chrome pill `width` wide, centred on `anchor.x` with its bottom edge at
@@ -9,7 +8,7 @@ enum Pill {
     @discardableResult
     static func draw(_ context: CGContext, width: Int, anchor: Px, scale: CGFloat) -> IRect {
         let pill = frame(width: width, anchor: anchor, scale: scale)
-        Chrome.drawPanel(context, pill, radius: CGFloat(pill.h) / 2, edge: Chrome.hairline(scale: scale))
+        Chrome.drawPanel(context, pill, radius: Theme.hudRadius * scale, edge: Chrome.hairline(scale: scale))
         return pill
     }
 
@@ -30,7 +29,7 @@ enum Pill {
         let pad = Toolbar.ui(16, scale)
         let pill = draw(context, width: warningWidth(text, scale: scale), anchor: anchor, scale: scale)
         let top = TextMetrics.centeredTop(boxY: pill.y, boxH: pill.h, px: px)
-        TextPainter.draw(text, px: px, x: pill.x + pad, top: top, color: Ink.white, in: context)
+        TextPainter.draw(text, px: px, x: pill.x + pad, top: top, color: Chrome.panelEdge, in: context)
     }
 
     /// What the idle hint says: each key and what it does.
@@ -62,7 +61,7 @@ enum Pill {
                 TextPainter.draw("  ·  ", px: px, x: x, top: top, color: Chrome.hint, in: context)
                 x += divider
             }
-            TextPainter.draw(item.key, px: px, x: x, top: top, color: Ink.white, weight: .bold, in: context)
+            TextPainter.draw(item.key, px: px, x: x, top: top, color: Chrome.panelEdge, weight: .bold, in: context)
             x += keyWidth(item.key) + space
             TextPainter.draw(item.label, px: px, x: x, top: top, color: Chrome.hint, in: context)
             x += TextMetrics.width(item.label, px: px)

@@ -5,14 +5,14 @@ import CoreGraphics
 // bitmap shifted to cover just their own frame.
 
 enum Marks {
-    /// The diameter of a selection handle with its outer ring, in pixels.
+    /// The width of a selection handle with its outer ring, in pixels.
     static func handleOuter(scale: CGFloat) -> Int {
         let ring = Chrome.hairline(scale: scale)
         return Toolbar.ui(8, scale) + 2 * (ring + 1)
     }
 
     /// Where the size label goes: above the selection's top-left corner, clear of the
-    /// corner handle's disc, or just inside it when that spot is off the screen or under
+    /// corner handle, or just inside it when that spot is off the screen or under
     /// the toolbar. Inside, it sits past the corner handle and below `top`, the bottom of
     /// the menu bar.
     static func labelFrame(
@@ -39,11 +39,11 @@ enum Marks {
         canvas: IRect, scale: CGFloat
     ) -> IRect {
         let at = labelFrame(text: text, selection: sel, toolbar: toolbar, top: top, canvas: canvas, scale: scale)
-        return Chrome.chip(context, at: Px(at.x, at.y), text: text, scale: scale)
+        return Chrome.chip(context, at: Px(at.x, at.y), text: text, scale: scale, fill: Chrome.accent)
     }
 
     /// Where the handles' centres go: the four corners, plus the middle of each side long
-    /// enough to fit five discs. Centres stay far enough inside the screen that no disc is
+    /// enough to fit five handles. Centres stay far enough inside the screen that no handle is
     /// cut off.
     static func handleCentres(selection sel: IRect, canvas: IRect, scale: CGFloat) -> [Px] {
         let outer = handleOuter(scale: scale)
@@ -61,14 +61,8 @@ enum Marks {
         return IRect(centre.x - outer / 2, centre.y - outer / 2, outer, outer)
     }
 
-    /// One handle: a white disc with an accent ring and a faint dark outer ring, which
-    /// keeps it visible on white and on blue content alike.
     static func drawHandle(_ context: CGContext, centre: Px, scale: CGFloat) {
-        let ring = Chrome.hairline(scale: scale)
-        let disc = Toolbar.ui(8, scale)
-        let (x, y) = (centre.x, centre.y)
-        for (d, color) in [(handleOuter(scale: scale), Chrome.panel), (disc + 2 * ring, Chrome.accent), (disc, Ink.white)] {
-            Chrome.round(context, IRect(x - d / 2, y - d / 2, d, d), radius: CGFloat(d), color: color)
-        }
+        Chrome.drawPanel(context, handleFrame(centre: centre, scale: scale), radius: 2 * scale,
+                         edge: Chrome.hairline(scale: scale), fill: Chrome.accent)
     }
 }

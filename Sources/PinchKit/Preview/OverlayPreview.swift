@@ -113,15 +113,15 @@ enum OverlayPreview {
             return d.press(p(110, 390)).at(p(820, 600))
         },
         // A region selected: handles, size and the toolbar.
-        State(name: "03-selected", surface: "Toolbar", caption: "A region selected: handles, size label and toolbar", zoom: { _ in CGRect(x: 60, y: 350, width: 820, height: 340) }) {
+        State(name: "03-selected", surface: "Toolbar", caption: "A region selected: handles, size label and toolbar", zoom: { _ in CGRect(x: 60, y: 350, width: 820, height: 390) }) {
             try selected($0).at(p(960, 720))
         },
         // Hovering a toolbar button.
-        State(name: "04-toolbar-hover", surface: "Toolbar", caption: "Hovering a toolbar button names the tool", zoom: { _ in CGRect(x: 360, y: 580, width: 480, height: 120) }) {
-            try selected($0).at(p(820 - 30 * 2 - 15, 600 + 8 + 20))
+        State(name: "04-toolbar-hover", surface: "Toolbar", caption: "Hovering a toolbar button names the tool", zoom: { _ in CGRect(x: 360, y: 580, width: 480, height: 190) }) {
+            try selected($0).at(p(620, 695))
         },
         // Marked up: box, arrow, numbered steps, highlighter, mosaic, text.
-        State(name: "05-annotated", surface: "Annotations", caption: "Marked up: box, arrow, numbered steps, highlighter, mosaic and text", zoom: { _ in CGRect(x: 60, y: 350, width: 820, height: 340) }) {
+        State(name: "05-annotated", surface: "Annotations", caption: "Marked up: box, arrow, numbered steps, highlighter, mosaic and text", zoom: { _ in CGRect(x: 60, y: 350, width: 820, height: 390) }) {
             let d = try selected($0)
             d.key("r").drag(p(222, 437), p(740, 471))
             d.key("a").drag(p(610, 425), p(500, 452))
@@ -134,11 +134,11 @@ enum OverlayPreview {
         },
         // Typing a label, with its caret, then scrolling to size it up: the size
         // readout takes the size label's place.
-        State(name: "06-typing", surface: "Annotations", caption: "Typing a label, scrolled to size it: the size readout replaces the size label", zoom: { _ in CGRect(x: 60, y: 350, width: 820, height: 340) }) {
+        State(name: "06-typing", surface: "Annotations", caption: "Typing a label, scrolled to size it: the size readout replaces the size label", zoom: { _ in CGRect(x: 60, y: 350, width: 820, height: 390) }) {
             try tool($0, "t").click(p(200, 430)).typing("Ship it").scroll(4)
         },
         // Typing without scrolling: the label slot says how to finish.
-        State(name: "11-typing-hint", surface: "Annotations", caption: "Typing a label: the slot says how to finish", zoom: { _ in CGRect(x: 60, y: 350, width: 820, height: 340) }) {
+        State(name: "11-typing-hint", surface: "Annotations", caption: "Typing a label: the slot says how to finish", zoom: { _ in CGRect(x: 60, y: 350, width: 820, height: 390) }) {
             try tool($0, "t").click(p(200, 430)).typing("Ship it")
         },
         // Near the bottom edge the toolbar flips above the selection.

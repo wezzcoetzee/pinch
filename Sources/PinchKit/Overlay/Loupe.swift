@@ -1,9 +1,9 @@
 import CoreGraphics
 
-/// A pixel loupe beside the cursor with its coordinates and colour. The grid fills a dark
+/// A pixel loupe beside the cursor with its coordinates and colour. The grid fills a cream
 /// rounded frame of fixed width, its corners concentric with the frame's and its white edge
 /// reading on white content, and the crosshair is edged in black or white per cell, so it
-/// reads on dark, light and blue content alike.
+/// reads on dark, light and yellow content alike.
 ///
 /// Measurements are in points; the frame's width comes from them and the widest values it
 /// can show (see `columns`).
@@ -27,7 +27,7 @@ enum Loupe {
     static let small: CGFloat = 10
     /// The keys that copy the colour as hex and as RGB.
     static let keys = ["C", "⇧C"]
-    static let keyLabel = Ink.rgb(205, 205, 212)
+    static let keyLabel = Chrome.panelEdge
     /// A faint line under and beside each cell, so flat colour still reads as a grid.
     private static let gridLine = 28
     private static let crosshairTint = 110
@@ -170,7 +170,7 @@ enum Loupe {
             bitmap.fill(IRect(r.right - 1, r.y, 1, cell), line)
         }
         let centre = cellAt(midCol, midRow)
-        Chrome.outline(context, centre.inset(-edge), thickness: edge, color: Chrome.panel)
+        Chrome.outline(context, centre.inset(-edge), thickness: edge, color: Chrome.panelEdge)
         Chrome.outline(context, centre, thickness: edge, color: Ink.white)
         roundCorners(bitmap, grid: grid, radius: radius, edge: edge)
 
@@ -187,7 +187,7 @@ enum Loupe {
         let rgbX = x + margin
         TextPainter.draw(
             hex, px: px, x: hexX, top: TextMetrics.centeredTop(boxY: hexRow, boxH: rowHeight, px: px),
-            color: Ink.white, in: context)
+            color: Chrome.panelEdge, in: context)
         TextPainter.draw(
             rgb, px: px, x: rgbX, top: TextMetrics.centeredTop(boxY: rgbRow, boxH: rowHeight, px: px),
             color: Chrome.hint, in: context)

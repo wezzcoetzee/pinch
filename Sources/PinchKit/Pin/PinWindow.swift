@@ -14,6 +14,7 @@ final class PinLayers {
 
     /// What a pin shows besides its picture.
     struct Look: Equatable {
+        var isCard = false
         var locked = false
         var focused = false
         /// Whether a locked pin shows its badge (the pointer is over it, or it was just toggled).
@@ -79,6 +80,8 @@ final class PinLayers {
         let bounds = CGRect(origin: .zero, size: size)
         root.bounds = bounds
         picture.frame = bounds
+        picture.cornerRadius = look.isCard ? min(9, min(size.width, size.height) / 2) : 0
+        picture.masksToBounds = look.isCard
         picture.contentsScale = scale
         updateRings(bounds, scale: scale, look: look)
         let pixels = (w: Int((size.width * scale).rounded()), h: Int((size.height * scale).rounded()))
@@ -89,22 +92,23 @@ final class PinLayers {
     // MARK: Edge
 
     /// A 1 pt edge that shows whether the pin is focused (accent) or locked (orange; with focus,
-    /// an accent line inside it and a dark hairline inside that). The unfocused grey edge has a
+    /// an accent line inside it and a dark hairline inside that). The unfocused ink edge has a
     /// faint dark line outside it, so it still reads on grey content.
     private func updateRings(_ bounds: CGRect, scale: CGFloat, look: Look) {
         let colours: [CGColor]
         if look.locked {
-            colours = look.focused ? [Self.locked, Theme.accent, Theme.panel] : [Self.locked]
+            colours = look.focused ? [Self.locked, Theme.accent, Theme.panelEdge] : [Self.locked]
         } else if look.focused {
             colours = [Theme.accent]
         } else {
-            colours = [CGColor(gray: 0, alpha: Self.outerLine), Theme.rgb(120, 120, 128)]
+            colours = [look.isCard ? Theme.panelEdge : CGColor(gray: 0, alpha: Self.outerLine), Theme.panelEdge]
         }
         let t = CGFloat(Chrome.hairline(scale: scale)) / scale
         for (i, ring) in rings.enumerated() {
             ring.isHidden = i >= colours.count
             guard i < colours.count else { continue }
             ring.frame = bounds.insetBy(dx: CGFloat(i) * t, dy: CGFloat(i) * t)
+            ring.cornerRadius = max(0, picture.cornerRadius - CGFloat(i) * t)
             ring.borderWidth = t
             ring.borderColor = colours[i]
         }
@@ -135,7 +139,7 @@ final class PinLayers {
     /// the toolbar's 24-point grid.
     private static func badgeImage(size: Int, scale k: CGFloat) -> CGImage? {
         guard let context = PixelContext.make(width: size, height: size) else { return nil }
-        Chrome.drawPanel(context, IRect(0, 0, size, size), radius: Self.badgeRadius * k, edge: Chrome.hairline(scale: k))
+        Chrome.drawPanel(context, IRect(0, 0, size, size), radius: Self.badgeRadius * k, edge: Chrome.hairline(scale: k), fill: Chrome.accent)
 
         let shackle = CGMutablePath()
         shackle.move(to: CGPoint(x: 8.5, y: 11))
@@ -147,7 +151,7 @@ final class PinLayers {
         let glyph = Int((14 * k).rounded())
         let mask = Toolbar.rasterise(line: shackle, solid: body, size: glyph)
         let inset = (size - glyph) / 2
-        Chrome.mask(context, mask, maskWidth: glyph, at: Px(inset, inset), color: Ink.rgb(255, 159, 10))
+        Chrome.mask(context, mask, maskWidth: glyph, at: Px(inset, inset), color: Chrome.panelEdge)
         return context.makeImage()
     }
 
@@ -254,8 +258,11 @@ public final class Pin: NSObject, NSWindowDelegate {
     /// The picture, quarter-turned by Rotate.
     public private(set) var image: CGImage
 
+    private let isCard: Bool
+
     /// Opens a pin from `seed`, without taking the keyboard.
     public init(seed: PinSeed) {
+        isCard = seed.isCard
         image = seed.image
         model = PinModel(
             pixels: CGSize(width: seed.image.width, height: seed.image.height), scale: seed.scale,
@@ -266,7 +273,7 @@ public final class Pin: NSObject, NSWindowDelegate {
 
         panel.title = "Pin"
         panel.isReleasedWhenClosed = false
-        panel.isOpaque = !model.dimmed
+        panel.isOpaque = !isCard && !model.dimmed
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
@@ -320,7 +327,7 @@ public final class Pin: NSObject, NSWindowDelegate {
     public func seed() -> PinSeed {
         PinSeed(
             image: image, at: frame.origin, scale: model.scale,
-            zoom: model.zoom, locked: model.locked, opacity: model.opacity)
+            isCard: isCard, zoom: model.zoom, locked: model.locked, opacity: model.opacity)
     }
 
     /// Brings the pin back to `home` (global points) if none of `areas`, the screens' free
@@ -443,7 +450,7 @@ public final class Pin: NSObject, NSWindowDelegate {
     /// Brings the layers, the window's fade, the floating readout and the timer up to date
     /// with the model. Call after anything that may have changed them.
     private func refresh() {
-        panel.isOpaque = !model.dimmed
+        panel.isOpaque = !isCard && !model.dimmed
         panel.alphaValue = model.opacity
         let scale = panel.backingScaleFactor
         let size = view.bounds.size
@@ -452,7 +459,7 @@ public final class Pin: NSObject, NSWindowDelegate {
         layers.update(
             size: size, scale: scale,
             look: PinLayers.Look(
-                locked: model.locked, focused: focused,
+                isCard: isCard, locked: model.locked, focused: focused,
                 badge: hovered || model.badgeUntil != nil, readout: texts))
         floatReadout(size: size, scale: scale)
         scheduleExpiry()

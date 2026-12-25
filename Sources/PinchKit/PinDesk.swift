@@ -62,6 +62,7 @@ struct PinScreens {
 struct ClosedPin {
     let at: CGPoint
     let scale: CGFloat
+    let isCard: Bool
     let zoom: CGFloat
     let locked: Bool
     let opacity: CGFloat
@@ -73,6 +74,7 @@ struct ClosedPin {
     init(_ seed: PinSeed) {
         at = seed.at
         scale = seed.scale
+        isCard = seed.isCard
         zoom = seed.zoom
         locked = seed.locked
         opacity = seed.opacity
@@ -96,7 +98,7 @@ struct ClosedPin {
                 fallbackImage
             }
         guard let image else { return nil }
-        return PinSeed(image: image, at: at, scale: scale, zoom: zoom, locked: locked, opacity: opacity)
+        return PinSeed(image: image, at: at, scale: scale, isCard: isCard, zoom: zoom, locked: locked, opacity: opacity)
     }
 }
 

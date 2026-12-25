@@ -134,47 +134,11 @@ extension Onboarding {
 
         // MARK: App icon
 
-        /// The app icon: a white mark on a blue rounded square, on Apple's icon grid
-        /// (the body fills 80% of the square).
         private static func appIcon(frame: CGRect, scale: CGFloat) -> CALayer {
-            let s = frame.width
-            let holder = CALayer()
-            holder.frame = frame
-
-            let body = CAGradientLayer()
-            body.frame = CGRect(x: s * 0.1, y: s * 0.1, width: s * 0.8, height: s * 0.8)
-            body.cornerRadius = body.frame.width * 0.225
-            body.colors = [Theme.rgb(58, 160, 255), Theme.rgb(10, 95, 214)]
-            // Top-left to bottom-right.
-            body.startPoint = CGPoint(x: 0, y: 1)
-            body.endPoint = CGPoint(x: 1, y: 0)
-            holder.addSublayer(body)
-
-            // `MenuBarIcon` draws its mark inset by 3/44 of its square, so the square
-            // that gives the icon's mark area (56% of the body) is a little larger.
-            let area = s * 0.8 * 0.56
-            let square = area * 44 / 38
-            let markFrame = CGRect(x: (s - square) / 2, y: (s - square) / 2, width: square, height: square)
-            let mark = CALayer()
-            mark.frame = markFrame
-            mark.backgroundColor = Theme.white
-            let mask = CALayer()
-            mask.frame = mark.bounds
-            mask.contents = markMask(side: Int((square * scale).rounded()))
-            mark.mask = mask
-            holder.addSublayer(mark)
-            return holder
-        }
-
-        /// The menu bar mark's coverage, `side` pixels square, upright.
-        private static func markMask(side: Int) -> CGImage? {
-            guard let context = PixelContext.make(width: side, height: side) else { return nil }
-            let graphics = NSGraphicsContext(cgContext: context, flipped: true)
-            NSGraphicsContext.saveGraphicsState()
-            NSGraphicsContext.current = graphics
-            MenuBarIcon.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
-            NSGraphicsContext.restoreGraphicsState()
-            return context.makeImage()
+            let layer = CALayer()
+            layer.frame = frame
+            layer.contents = AppIcon.image(pixels: Int((frame.width * scale).rounded()))
+            return layer
         }
 
         private static func applyScale(_ scale: CGFloat, to layer: CALayer) {

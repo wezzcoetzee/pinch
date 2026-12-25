@@ -36,9 +36,9 @@ enum PinPreview {
         // An image pin, focused: the accent edge.
         State(name: "image", caption: "An image pin, focused: the accent edge") { [Placed(image: $0.chart, at: CGPoint(x: 600, y: 140), look: .init(focused: true))] },
         // A text card.
-        State(name: "text", caption: "A text card, from the clipboard or Pin Clipboard") { [Placed(image: $0.text, at: CGPoint(x: 120, y: 660))] },
+        State(name: "text", caption: "A text card, from the clipboard or Pin Clipboard") { [Placed(image: $0.text, at: CGPoint(x: 120, y: 660), look: .init(isCard: true))] },
         // A colour swatch.
-        State(name: "swatch", caption: "A colour swatch with its HEX and RGB values") { [Placed(image: $0.swatch, at: CGPoint(x: 1240, y: 420))] },
+        State(name: "swatch", caption: "A colour swatch with its HEX and RGB values") { [Placed(image: $0.swatch, at: CGPoint(x: 1240, y: 420), look: .init(isCard: true))] },
         // Locked, with the pointer over it: the orange edge and the badge.
         State(name: "locked", caption: "Locked, pointer over it: orange edge and padlock") {
             [Placed(image: $0.small, at: CGPoint(x: 120, y: 420), look: .init(locked: true, badge: true))]

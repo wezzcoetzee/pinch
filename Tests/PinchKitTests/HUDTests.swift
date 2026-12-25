@@ -79,38 +79,38 @@ import Testing
     @Test func marksAndColoursComeOutOfTheDrawing() throws {
         // The disc's left edge is clear of the glyph: slot starts at the pad, 16 wide, centred.
         let discX = Theme.hudPad + 1.5, midY: CGFloat = 16
-        #expect(try pixel(render(.success("Copied")), x: discX, y: midY) == [48, 209, 88, 255])
+        #expect(try pixel(render(.success("Copied")), x: discX, y: midY) == [90, 211, 157, 255])
         #expect(try pixel(render(.problem("Oops")), x: discX, y: midY) == [255, 159, 10, 255])
-        #expect(try pixel(render(.reading), x: discX, y: midY) == [62, 62, 66, 255])
+        #expect(try pixel(render(.reading), x: discX, y: midY) == [255, 232, 154, 255])
         // No mark: the panel colour is there instead, above where the text sits.
-        #expect(try pixel(render(.plain("Copied")), x: discX, y: 5) == [28, 28, 30, 255])
+        #expect(try pixel(render(.plain("Copied")), x: discX, y: 5) == [255, 249, 233, 255])
         // A swatch shows its colour in the middle of its slot.
         let swatch = try render(.swatch("Copied #0A84FF", color: 0x0A84FF))
         #expect(try pixel(swatch, x: Theme.hudPad + 8, y: midY) == [10, 132, 255, 255])
         // And its ring where the swatch's edge is.
-        #expect(try pixel(swatch, x: Theme.hudPad + 1.25, y: midY) == [140, 140, 148, 255])
+        #expect(try pixel(swatch, x: Theme.hudPad + 1.25, y: midY) == [33, 27, 26, 255])
     }
 
     @Test func theCapsuleHasAnEdgeHairlineAndClearCorners() throws {
         let image = try render(.plain("Copied"))
         #expect(try pixel(image, x: 0.25, y: 0.25)[3] == 0, "corner is outside the capsule")
-        #expect(try pixel(image, x: 0.75, y: 16) == [80, 80, 86, 255])
+        #expect(try pixel(image, x: 0.75, y: 16) == [33, 27, 26, 255])
         let chip = try render(.chip("320 × 180"))
-        #expect(try pixel(chip, x: 0.75, y: 10) == [80, 80, 86, 255])
+        #expect(try pixel(chip, x: 0.75, y: 10) == [33, 27, 26, 255])
     }
 
-    @Test func theTextIsDrawnInWhite() throws {
+    @Test func theTextContrastsWithThePaper() throws {
         let notice = Notice.plain("Copied")
         let image = try render(notice)
         let layer = HUDCard.layer(for: notice, scale: Self.scale)
         let text = try #require(layer.sublayers?.compactMap { $0 as? CATextLayer }.first)
-        var white = 0
+        var ink = 0
         for dy in stride(from: text.frame.minY, to: text.frame.maxY, by: 0.5) {
             for dx in stride(from: text.frame.minX, to: text.frame.maxX, by: 0.5) {
-                if try pixel(image, x: dx, y: dy).prefix(3).allSatisfy({ $0 > 200 }) { white += 1 }
+                if try pixel(image, x: dx, y: dy).prefix(3).allSatisfy({ $0 < 90 }) { ink += 1 }
             }
         }
-        #expect(white > 10)
+        #expect(ink > 10)
     }
 
     @Test func writesAPreviewOfEveryKind() throws {

@@ -60,19 +60,25 @@ import Testing
         for scale in [1.0, 2.0] {
             let image = try #require(Cards.text("one\ntwo\nthree", scale: scale, dark: false))
             #expect(image.height == 3 * Int(20 * scale) + 2 * Int(12 * scale))
-            let widest = TextMetrics.width("three", px: 14 * scale)
-            #expect(image.width == widest + 2 * Int(12 * scale))
+            let widest = try #require(Cards.text("three", scale: scale, dark: false))
+            #expect(image.width == widest.width)
+            let pixels = try #require(Pixels(image))
+            let pad = Int(12 * scale)
+            for y in 0..<image.height {
+                #expect(pixels.color(x: pad - 2, y: y) == 0xFFF096)
+                #expect(pixels.color(x: image.width - pad + 1, y: y) == 0xFFF096)
+            }
         }
     }
 
     @Test func aTextCardIsPaperWithInkOnIt() throws {
         let light = try #require(Cards.text("Hello", scale: 1, dark: false))
         let dark = try #require(Cards.text("Hello", scale: 1, dark: true))
-        #expect(try pixel(light, 0, 0) == Ink.rgb(255, 254, 248))
-        #expect(try pixel(dark, 0, 0) == Ink.rgb(44, 44, 46))
+        #expect(try pixel(light, 0, 0) == 0xFFF096)
+        #expect(try pixel(dark, 0, 0) == 0xF5DB79)
         let pixels = try #require(Pixels(light))
         let ink = (0..<light.height).flatMap { y in (0..<light.width).map { (x: $0, y: y) } }
-            .contains { pixels.color(x: $0.x, y: $0.y) != Ink.rgb(255, 254, 248) }
+            .contains { pixels.color(x: $0.x, y: $0.y) != 0xFFF096 }
         #expect(ink)
     }
 
@@ -84,8 +90,8 @@ import Testing
         #expect(image.width == 300 && image.height == 144 + 100)
         #expect(try pixel(image, 0, 0) == color)
         #expect(try pixel(image, 299, 143) == color)
-        #expect(try pixel(image, 299, 144) == Ink.rgb(255, 254, 248))
-        #expect(try pixel(image, 0, 243) == Ink.rgb(255, 254, 248))
+        #expect(try pixel(image, 299, 144) == Chrome.panelEdge)
+        #expect(try pixel(image, 0, 243) == Chrome.panel)
         #expect(try #require(Cards.swatch(color, scale: 1, dark: true)).height == 72 + 50)
     }
 
@@ -101,7 +107,7 @@ import Testing
         }
         #expect(image.width == source.width && image.height == source.height)
         let card = try #require(ClipboardContent.pinCard(from: board, scale: 2, dark: false))
-        #expect(card.scale == 2 && card.image.width == source.width)
+        #expect(!card.isCard && card.scale == 2 && card.image.width == source.width)
     }
 
     @Test func textPinsAsATextCardAndAColourAsASwatch() throws {
@@ -123,6 +129,7 @@ import Testing
             return
         }
         #expect(color == Ink.rgb(255, 136, 0))
+        #expect(textCard.isCard)
         let swatch = try #require(ClipboardContent.pinCard(from: board, scale: 1, dark: true))
         #expect(swatch.image.width == 150 && swatch.scale == 1)
     }

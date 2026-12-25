@@ -40,7 +40,7 @@ They can all be changed in [Settings](#settings). Every copy, save, pin or failu
 
 ## Capturing
 
-The toolbar under the selection shows each tool's key beneath its icon and names the tool when you hover it. Until you start, a hint along the bottom of the screen lists the main keys. A loupe follows the cursor, magnifying the pixels under it and labelling their colour as HEX and RGB.
+The top strip shows each tool’s key beneath its icon. The second strip holds Pin, Copy Text, Save, Copy and Cancel. Hover for the name and shortcut. When space is tight, the strips can collapse into one row to stay clear of the selection. Until you start, a hint along the bottom of the screen lists the main keys. A loupe follows the cursor, magnifying the pixels under it and labelling their colour as HEX and RGB.
 
 <img src="appstore/3-loupe.png" width="70%" alt="The loupe showing the pixels under the cursor, with their HEX and RGB colour">
 

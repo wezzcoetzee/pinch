@@ -31,13 +31,16 @@ import Testing
         #expect(Self.pixel(png, 512, 150)?[3] == 255, "the body is opaque")
     }
 
-    @Test func theGradientRunsLightToDarkAndTheMarkIsWhite() throws {
-        let png = try #require(AppIcon.png(pixels: 1024))
-        let top = try #require(Self.pixel(png, 200, 200))
-        let bottom = try #require(Self.pixel(png, 830, 830))
-        #expect(top[2] > 240 && top[0] < 90, "top left is the light blue")
-        #expect(bottom[0] < 40 && bottom[2] > 190 && bottom[2] < 230, "bottom right is the deep blue")
-        #expect(Self.pixel(png, 512, 512)?.prefix(3).allSatisfy { $0 == 255 } == true, "the pin head is white")
+    @Test func thePinAndOutlineContrastWithTheYellowBodyAtSmallAndLargeSizes() throws {
+        for size in [32, 1024] {
+            let png = try #require(AppIcon.png(pixels: size))
+            let mid = size / 2
+            let head = try #require(Self.pixel(png, mid, mid))
+            let paper = try #require(Self.pixel(png, mid, size / 5))
+            let edge = try #require(Self.pixel(png, size * 12 / 100, mid))
+            #expect(head[0] < 80 && edge[0] < 100)
+            #expect(paper[0] > 230 && paper[1] > 180 && paper[2] < 90)
+        }
     }
 
     /// Renders every iconset size for a look by eye. With `ICONSET_DIR` set, it writes the

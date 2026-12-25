@@ -24,7 +24,7 @@ public enum HUDPlace: Equatable, Sendable {
     }
 }
 
-/// The card's look as a layer tree: a capsule (or, for a chip, a small rounded
+/// The card's look as a layer tree: a rounded panel (or, for a chip, a small rounded
 /// label) with an edge hairline, an optional status mark and one line of text.
 @MainActor
 enum HUDCard {
@@ -99,14 +99,14 @@ enum HUDCard {
 
     // MARK: Text
 
-    /// One line of white text whose capitals are centred in the box, the way
+    /// One line of text whose capitals are centred in the box, the way
     /// the card places them: the baseline sits 0.36 em below the box's middle.
     private static func text(_ string: String, kind: Notice.Kind, x: CGFloat, boxHeight: CGFloat) -> CATextLayer {
         let font = font(kind)
         let height = ceil(font.ascender - font.descender)
         let baselineFromTop = boxHeight / 2 + font.pointSize * 0.36
         let layer = CATextLayer()
-        layer.string = NSAttributedString(string: string, attributes: [.font: font, .foregroundColor: NSColor.white])
+        layer.string = NSAttributedString(string: string, attributes: [.font: font, .foregroundColor: Theme.panelEdge.nsColor])
         layer.isWrapped = false
         layer.truncationMode = .none
         layer.alignmentMode = .left
@@ -166,7 +166,7 @@ enum HUDCard {
         return mark
     }
 
-    /// A white glyph on a 24-point grid: a stroked path and, optionally, a filled one.
+    /// A glyph on a 24-point grid: a stroked path and, optionally, a filled one.
     private enum Glyph {
         case check, exclamation, copyText
 
@@ -215,7 +215,7 @@ enum HUDCard {
             stroke.frame = holder.bounds
             stroke.path = line.copy(using: &transform)
             stroke.fillColor = nil
-            stroke.strokeColor = Theme.white
+            stroke.strokeColor = Theme.panelEdge
             stroke.lineWidth = HUDCard.glyphStroke * k
             stroke.lineCap = .round
             stroke.lineJoin = .round
@@ -225,7 +225,7 @@ enum HUDCard {
                 let fill = CAShapeLayer()
                 fill.frame = holder.bounds
                 fill.path = solid.copy(using: &transform)
-                fill.fillColor = Theme.white
+                fill.fillColor = Theme.panelEdge
                 holder.addSublayer(fill)
             }
             return holder
