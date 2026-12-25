@@ -1,9 +1,11 @@
-import CoreGraphics
+import AppKit
+import CoreText
 
 /// A picture ready to pin, and the pixels per point it is at.
 public struct PinCard {
     public let image: CGImage
     public let scale: CGFloat
+    public let isCard: Bool
 }
 
 /// The cards a copied text or colour is pinned as. Sizes are in points, drawn at `scale` pixels per point.
@@ -41,14 +43,20 @@ public enum Cards {
     /// Lines of `text` on paper, matching the system appearance (`dark`).
     public static func text(_ text: String, scale: CGFloat, dark: Bool) -> CGImage? {
         let (px, pad, lineH) = (14 * scale, Int(12 * scale), Int(20 * scale))
-        let lines = lines(of: text)
-        let width = (lines.map { TextMetrics.width($0, px: px) }.max() ?? 0) + 2 * pad
-        let height = max(lines.count, 1) * lineH + 2 * pad
         let colors = Theme.cardColors(dark: dark)
-        return card(width: width, height: height, paper: colors.paper) { context in
+        let font = NSFont(name: "Georgia", size: px) ?? .systemFont(ofSize: px)
+        let lines = lines(of: text).map {
+            CTLineCreateWithAttributedString(NSAttributedString(string: $0, attributes: [
+                .font: font, .foregroundColor: colors.ink.nsColor,
+            ]))
+        }
+        let width = lines.map { Int(ceil(CTLineGetTypographicBounds($0, nil, nil, nil))) }.max() ?? 0
+        let height = max(lines.count, 1) * lineH + 2 * pad
+        return card(width: width + 2 * pad, height: height, paper: colors.paper) { context in
+            context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
             for (i, line) in lines.enumerated() {
-                let top = TextMetrics.centeredTop(boxY: pad + i * lineH, boxH: lineH, px: px)
-                TextPainter.draw(line, px: px, x: pad, top: top, color: colors.ink.packed, in: context)
+                context.textPosition = CGPoint(x: pad, y: pad + i * lineH + Int(15 * scale))
+                CTLineDraw(line, context)
             }
         }
     }
@@ -58,12 +66,13 @@ public enum Cards {
         let (width, swatchH, labelH) = (Int(150 * scale), Int(72 * scale), Int(50 * scale))
         let (px, pad, lineH) = (13 * scale, Int(10 * scale), Int(19 * scale))
         let colors = Theme.cardColors(dark: dark)
-        return card(width: width, height: swatchH + labelH, paper: colors.paper) { context in
+        return card(width: width, height: swatchH + labelH, paper: Theme.panel) { context in
             context.setFillColor(Theme.rgb(hex: color))
             context.fill(CGRect(x: 0, y: 0, width: width, height: swatchH))
+            Chrome.fill(context, IRect(0, swatchH, width, Chrome.hairline(scale: scale)), color: Chrome.panelEdge)
             let first = swatchH + (labelH - 2 * lineH) / 2
             let firstTop = TextMetrics.centeredTop(boxY: first, boxH: lineH, px: px)
-            TextPainter.draw(Ink.hex(color), px: px, x: pad, top: firstTop, color: colors.ink.packed, in: context)
+            TextPainter.draw(Ink.hex(color), px: px, x: pad, top: firstTop, color: colors.ink.packed, weight: .semibold, in: context)
             let secondTop = TextMetrics.centeredTop(boxY: first + lineH, boxH: lineH, px: px)
             TextPainter.draw(Ink.rgbString(color), px: px, x: pad, top: secondTop, color: colors.soft.packed, in: context)
         }

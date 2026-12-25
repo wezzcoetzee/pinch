@@ -41,7 +41,7 @@ public final class SetupWindow: NSObject, NSWindowDelegate {
 
         window.title = "Set Up Pinch"
         window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: .darkAqua)
+        window.appearance = NSAppearance(named: .aqua)
         window.backgroundColor = Theme.panel.nsColor
         window.contentView = view
         window.delegate = self

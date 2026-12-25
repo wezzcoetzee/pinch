@@ -20,19 +20,14 @@ extension Onboarding {
     enum Colors {
         static let panel = Chrome.panel
         static let accent = Chrome.accent
-        static let edge = Chrome.panelEdge
         static let hint = Chrome.hint
-        static let white = Ink.white
-        static let green = Ink.rgb(48, 209, 88)
-        static let orange = Ink.rgb(255, 159, 10)
-        static let divider = Ink.rgb(52, 52, 56)
-        /// A step dimmer than `hint`, for the caption above the tips.
-        static let caption = Ink.rgb(138, 138, 146)
-        /// Darker than `accent` so white labels on it stay readable.
-        static let primary = Ink.rgb(10, 111, 216)
-        static let secondary = Ink.rgb(58, 58, 62)
-        static let chip = Ink.rgb(50, 50, 54)
-        static let calloutText = Ink.rgb(207, 228, 255)
+        static let ink = Chrome.panelEdge
+        static let green: UInt32 = 0x146749
+        static let orange: UInt32 = 0xA33D10
+        static let divider: UInt32 = 0xC9BDA5
+        static let caption = Chrome.hint
+        static let chip: UInt32 = 0xFFF0C1
+        static let calloutText = ink
     }
 
     /// One thing to draw, later ones over earlier ones.
@@ -79,8 +74,8 @@ extension Onboarding {
             for i in Step.allCases.indices {
                 let x = (w - barW) / 2 + i * (segW + segGap)
                 let color =
-                    i < step.index ? Ink.blend(Colors.panel, Colors.accent, alpha: 130)
-                    : i == step.index ? Colors.accent : Colors.edge
+                    i < step.index ? Colors.ink
+                    : i == step.index ? Colors.accent : Colors.divider
                 shapes.append(.round(IRect(x, ui(18), segW, ui(4)), radius: 2 * scale, color))
             }
 
@@ -91,7 +86,7 @@ extension Onboarding {
                 y += icon - ui(4)
             }
 
-            shapes.append(.text(page.title, px: 22 * scale, weight: .semibold, x: left, top: y, Colors.white))
+            shapes.append(.text(page.title, px: 22 * scale, weight: .semibold, x: left, top: y, Colors.ink))
             y += ui(34)
             let (bodyPx, bodyLine) = (13 * scale, ui(17))
             for line in Self.wrap(page.body, px: bodyPx, maxWidth: right - left) {
@@ -127,7 +122,7 @@ extension Onboarding {
                     shapes.append(.text(row.title, px: titlePx, weight: .regular, x: textX, top: titleTop, Colors.hint))
                 } else {
                     shapes.append(.mark(row.mark, IRect(left, y + (rowH - markSize) / 2, markSize, markSize)))
-                    shapes.append(.text(row.title, px: titlePx, weight: .semibold, x: textX, top: titleTop, Colors.white))
+                    shapes.append(.text(row.title, px: titlePx, weight: .semibold, x: textX, top: titleTop, Colors.ink))
                 }
                 if let detail = row.detail {
                     shapes.append(.text(detail, px: 12 * scale, weight: .regular, x: textX, top: y + ui(27), Colors.hint))
@@ -136,8 +131,9 @@ extension Onboarding {
                     let px = 12.5 * scale
                     let chipW = TextMetrics.width(keys, px: px) + ui(16)
                     let chip = IRect(right - chipW, y + (rowH - ui(24)) / 2, chipW, ui(24))
-                    shapes.append(.round(chip, radius: 6 * scale, Colors.chip))
-                    let color = row.mark == .problem ? Colors.orange : Colors.white
+                    shapes.append(.round(chip, radius: 6 * scale, Colors.ink))
+                    shapes.append(.round(chip.inset(ui(1)), radius: 5 * scale, Colors.chip))
+                    let color = row.mark == .problem ? Colors.orange : Colors.ink
                     let top = TextMetrics.centeredTop(boxY: chip.y, boxH: chip.h, px: px)
                     shapes.append(.text(keys, px: px, weight: .regular, x: chip.x + ui(8), top: top, color))
                 }
@@ -207,13 +203,20 @@ extension Onboarding {
             let text: UInt32
             switch style {
             case .primary:
-                (fill, text) = (hovered ? Colors.accent : Colors.primary, Colors.white)
+                (fill, text) = (hovered ? Colors.hint : Colors.ink, Colors.panel)
             case .secondary:
-                (fill, text) = (Ink.blend(Colors.secondary, Colors.white, alpha: hovered ? 24 : 0), Colors.white)
+                (fill, text) = (hovered ? Colors.accent : Colors.panel, Colors.ink)
             case .plain:
-                (fill, text) = (nil, hovered ? Colors.white : Colors.hint)
+                (fill, text) = (nil, hovered ? Colors.ink : Colors.hint)
             }
-            var shapes: [Shape] = fill.map { [.round(frame, radius: 7 * scale, $0)] } ?? []
+            var shapes: [Shape] = []
+            if let fill {
+                let edge = ui(1, scale)
+                let shadow = IRect(frame.x + 2 * edge, frame.y + 2 * edge, frame.w, frame.h)
+                shapes.append(.round(shadow, radius: 7 * scale, Colors.ink))
+                shapes.append(.round(frame, radius: 7 * scale, Colors.ink))
+                shapes.append(.round(frame.inset(edge), radius: 6 * scale, fill))
+            }
             let labelX = frame.x + (frame.w - TextMetrics.width(label, px: labelPx)) / 2
             let top = TextMetrics.centeredTop(boxY: frame.y, boxH: frame.h, px: labelPx)
             shapes.append(.text(label, px: labelPx, weight: .regular, x: labelX, top: top, text))

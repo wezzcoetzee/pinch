@@ -9,6 +9,7 @@ public struct PinSeed: @unchecked Sendable {
     public var at: CGPoint
     /// Image pixels per point at 100% zoom.
     public var scale: CGFloat
+    public var isCard: Bool
     public var zoom: CGFloat
     public var locked: Bool
     public var opacity: CGFloat
@@ -16,11 +17,12 @@ public struct PinSeed: @unchecked Sendable {
     /// A new pin at 100%, unlocked and fully opaque.
     public init(
         image: CGImage, at: CGPoint, scale: CGFloat,
-        zoom: CGFloat = 1, locked: Bool = false, opacity: CGFloat = 1
+        isCard: Bool = false, zoom: CGFloat = 1, locked: Bool = false, opacity: CGFloat = 1
     ) {
         self.image = image
         self.at = at
         self.scale = scale
+        self.isCard = isCard
         self.zoom = zoom
         self.locked = locked
         self.opacity = opacity

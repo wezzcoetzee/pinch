@@ -27,7 +27,7 @@ final class OverlayLayers {
     private let dim = (0..<4).map { _ in CALayer() }
     private let markup = CALayer()
     private let live = CALayer()
-    /// The highlight's accent line, and the dark line outside it so the edge reads on blue content.
+    /// The highlight's accent line, and the dark line outside it so the edge reads on yellow content.
     private let outline = (inner: CALayer(), outer: CALayer())
     private let label: Patch<String>
     /// One sublayer per handle, all showing `handle`.
@@ -86,7 +86,7 @@ final class OverlayLayers {
             strip.backgroundColor = CGColor(gray: 0, alpha: Self.dimAlpha)
         }
         let edge = CGFloat(Chrome.hairline(scale: scale)) / scale
-        for (line, color) in [(outline.inner, Chrome.accent), (outline.outer, Chrome.panel)] {
+        for (line, color) in [(outline.inner, Chrome.accent), (outline.outer, Chrome.panelEdge)] {
             line.borderWidth = edge
             line.borderColor = Theme.rgb(hex: color)
             line.isHidden = true
@@ -206,7 +206,7 @@ final class OverlayLayers {
         let at = Marks.labelFrame(
             text: text, selection: selection, toolbar: Toolbar.panel(of: view.toolbar, scale: scale),
             top: screen.top, canvas: canvas, scale: scale)
-        label.show(text, in: at) { Chrome.chip($0, at: Px(at.x, at.y), text: text, scale: scale) }
+        label.show(text, in: at) { Chrome.chip($0, at: Px(at.x, at.y), text: text, scale: scale, fill: Chrome.accent) }
 
         updateHandles(view.showHandles ? Marks.handleCentres(selection: selection, canvas: canvas, scale: scale) : [])
 

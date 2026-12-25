@@ -89,7 +89,7 @@ extension AppStoreScreenshots {
         ) { stage in
             // The annotated state, as the overlay draws it.
             let shot = try OverlayPreview.render(try state("05-annotated"), on: stage.desktop).full
-            return [try wide(shot, x: 50, y: 372)]
+            return [try wide(shot, x: 50, y: 342)]
         },
         Frame(
             id: "pin", headline: "Pin anything above your windows.",
@@ -99,9 +99,9 @@ extension AppStoreScreenshots {
             let pins = stage.pictures
             let all: [PinPreview.Placed] = [
                 .init(image: pins.chart, at: p(300, 120), look: .init(focused: true)),
-                .init(image: pins.text, at: p(80, 345)),
+                .init(image: pins.text, at: p(80, 345), look: .init(isCard: true)),
                 .init(image: pins.small, at: p(520, 350), look: .init(locked: true, badge: true)),
-                .init(image: pins.swatch, at: p(900, 335)),
+                .init(image: pins.swatch, at: p(900, 335), look: .init(isCard: true)),
             ]
             let shot = try PinPreview.compose(all, on: stage.desktop)
             return [try wide(shot, x: 40, y: 80, width: 1040)]
@@ -120,9 +120,9 @@ extension AppStoreScreenshots {
             arrangement: .above, theme: .light
         ) { stage in
             let d = try Driver(stage.desktop, cursor: p(150, 300))
-            d.drag(p(108, 205), p(848, 300)).at(p(900, 520))
+            d.drag(p(108, 205), p(848, 300)).at(p(1070, 520))
             let screen = try d.render()
-            let region = CGRect(x: 60, y: 170, width: 900, height: 900 / aspectAbove)
+            let region = CGRect(x: 60, y: 155, width: 900, height: 900 / aspectAbove)
             let summary = Exporter.textSummary(
                 "Visits grew through the week and peaked on Friday, with most readers arriving from search. Saturday was the\nquietest day. Export the figures as a spreadsheet, or share the link with the rest of the team before Monday's\nmeeting.")
             let shot = try crop(screen, region)
@@ -135,9 +135,9 @@ extension AppStoreScreenshots {
         ) { stage in
             let pins = stage.pictures
             let all: [PinPreview.Placed] = [
-                .init(image: pins.text, at: p(110, 600)),
+                .init(image: pins.text, at: p(110, 600), look: .init(isCard: true)),
                 .init(image: pins.small, at: p(500, 590)),
-                .init(image: pins.swatch, at: p(900, 560)),
+                .init(image: pins.swatch, at: p(900, 560), look: .init(isCard: true)),
             ]
             let shot = try PinPreview.compose(all, on: stage.desktop)
             let strip = try wide(shot, x: 70, y: 455, width: 1000)

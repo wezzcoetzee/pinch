@@ -277,7 +277,7 @@ public final class AppController: NSObject, NSApplicationDelegate {
         // The card opens at the cursor, which may be near the screen's edge.
         case let .pinColor(color, at, scale):
             if let card = Cards.swatch(color, scale: scale, dark: Self.darkMode) {
-                notice = openPin(PinSeed(image: card, at: at, scale: scale), fitted: true)
+                notice = openPin(PinSeed(image: card, at: at, scale: scale, isCard: true), fitted: true)
             } else {
                 notice = .problem("Couldn't pin")
             }
@@ -339,7 +339,7 @@ public final class AppController: NSObject, NSApplicationDelegate {
         guard let card = ClipboardContent.pinCard(scale: scale, dark: Self.darkMode) else {
             return notify(ClipboardContent.unsupported)
         }
-        notify(openPin(PinSeed(image: card.image, at: cursor, scale: card.scale), fitted: true))
+        notify(openPin(PinSeed(image: card.image, at: cursor, scale: card.scale, isCard: card.isCard), fitted: true))
     }
 
     /// Opens a new pin and says so, or says it couldn't.

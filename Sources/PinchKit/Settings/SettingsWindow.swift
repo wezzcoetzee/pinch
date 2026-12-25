@@ -42,7 +42,7 @@ public final class SettingsWindow: NSObject, NSWindowDelegate {
         window.title = "Pinch Settings"
         window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: .darkAqua)
+        window.appearance = NSAppearance(named: .aqua)
         window.backgroundColor = Theme.panel.nsColor
         window.contentView = view
         window.delegate = self

@@ -13,24 +13,24 @@ public enum Theme {
         rgb(Int(hex >> 16 & 0xFF), Int(hex >> 8 & 0xFF), Int(hex & 0xFF))
     }
 
-    public static let accent = rgb(10, 132, 255)
+    public static let accent = rgb(hex: Chrome.accent)
     public static let white = rgb(255, 255, 255)
     /// Overlay chrome: the toolbar, size label and magnifier panels.
-    public static let panel = rgb(28, 28, 30)
-    public static let panelHover = rgb(62, 62, 66)
-    public static let panelEdge = rgb(80, 80, 86)
+    public static let panel = rgb(hex: Chrome.panel)
+    public static let panelHover = rgb(hex: Chrome.panelHover)
+    public static let panelEdge = rgb(hex: Chrome.panelEdge)
     /// Secondary text on panels.
-    public static let hint = rgb(190, 190, 198)
+    public static let hint = rgb(hex: Chrome.hint)
 
     /// The HUD's check mark.
-    public static let green = rgb(48, 209, 88)
+    public static let green = rgb(90, 211, 157)
     /// The HUD's exclamation mark.
     public static let orange = rgb(255, 159, 10)
     /// The ring that keeps a swatch visible when its colour matches the card.
-    public static let swatchEdge = rgb(140, 140, 148)
+    public static let swatchEdge = panelEdge
 
     /// The bottom-centre messages (the HUD and the capture's hint and warning
-    /// pills) share one shape: a capsule this tall, with text this size.
+    /// pills) share one shape: a panel this tall, with text this size.
     public static let pillHeight: CGFloat = 32
     public static let pillText: CGFloat = 13
 
@@ -40,7 +40,6 @@ public enum Theme {
     public static let chipHeight: CGFloat = 20
     public static let chipRadius: CGFloat = 6
 
-    // The HUD card.
     public static let hudPad: CGFloat = 14
     /// The status mark's slot.
     public static let hudMark: CGFloat = 16
@@ -52,10 +51,9 @@ public enum Theme {
     public static let hudGap: CGFloat = 8
     /// Distance above the bottom of the screen's visible frame (so above the Dock).
     public static let hudBottomMargin: CGFloat = 24
-    /// A capsule, like the capture's hint pill in the same spot.
-    public static var hudRadius: CGFloat { pillHeight / 2 }
+    public static var hudRadius: CGFloat { 9 }
 
-    /// The card a copied text or colour is pinned as: light and dark paper.
+    /// The card a copied text or colour is pinned as: paper and ink.
     public struct CardColors: Sendable {
         public let paper: CGColor
         public let ink: CGColor
@@ -64,7 +62,7 @@ public enum Theme {
 
     public static func cardColors(dark: Bool) -> CardColors {
         dark
-            ? CardColors(paper: rgb(44, 44, 46), ink: rgb(242, 242, 247), soft: rgb(160, 160, 168))
-            : CardColors(paper: rgb(255, 254, 248), ink: rgb(28, 28, 30), soft: rgb(110, 110, 115))
+            ? CardColors(paper: rgb(hex: 0xF5DB79), ink: panelEdge, soft: hint)
+            : CardColors(paper: rgb(hex: 0xFFF096), ink: panelEdge, soft: hint)
     }
 }

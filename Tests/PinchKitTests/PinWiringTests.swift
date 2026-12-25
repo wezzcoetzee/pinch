@@ -18,7 +18,7 @@ private final class FakePin: PinHandle {
         frame = Frame(origin: at, size: CGSize(width: 100, height: 50))
     }
 
-    func seed() -> PinSeed { PinSeed(image: image, at: frame.origin, scale: 2, locked: locked) }
+    func seed() -> PinSeed { PinSeed(image: image, at: frame.origin, scale: 2, isCard: true, locked: locked) }
     func recover(areas: [Frame], home: Frame) { recovered.append((areas, home)) }
     func close() { isClosed = true }
 }
@@ -97,6 +97,7 @@ private final class FakePin: PinHandle {
         }
         #expect(notice.kind == .success)
         // The pin is 50 x 25 points at 2x; it ends up inside the area.
+        #expect(opened?.isCard == true)
         #expect(opened.map { Self.area.contains(CGRect(origin: $0.at, size: $0.naturalSize)) } == true)
         #expect(desk.closed == nil && desk.pins.count == 1)
     }

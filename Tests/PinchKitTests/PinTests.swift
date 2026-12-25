@@ -281,7 +281,7 @@ private final class MenuTarget: NSObject {
             let pixels = try #require(Pixels(drawn))
             return points.map { pixels.color(x: $0, y: $0) }
         }
-        let orange = Ink.rgb(255, 159, 10), accent = Ink.rgb(10, 132, 255), panel = Ink.rgb(28, 28, 30)
+        let orange = Ink.rgb(255, 159, 10), accent = Chrome.accent, panel = Chrome.panelEdge
 
         // Unfocused: a faint dark line, then grey.
         let grey = Ink.rgb(128, 128, 128)
@@ -289,7 +289,7 @@ private final class MenuTarget: NSObject {
             actual.count == expected.count && zip(actual, expected).allSatisfy { near($0, $1) }
         }
         let plain = try edge(.init(), [0, 1, 2])
-        #expect(matches(plain, [Ink.rgb(96, 96, 96), Ink.rgb(120, 120, 128), grey]), "\(plain.map(Ink.hex))")
+        #expect(matches(plain, [Ink.rgb(96, 96, 96), Chrome.panelEdge, grey]), "\(plain.map(Ink.hex))")
         let focused = try edge(.init(focused: true), [0, 1])
         #expect(matches(focused, [accent, grey]), "\(focused.map(Ink.hex))")
         let locked = try edge(.init(locked: true), [0, 1])

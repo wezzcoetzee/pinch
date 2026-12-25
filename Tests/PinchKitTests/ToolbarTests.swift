@@ -32,6 +32,24 @@ import Testing
         #expect(screen.right - panel.right >= clear && screen.bottom - panel.bottom >= clear)
     }
 
+    @Test(arguments: [1.0, 2.0] as [CGFloat])
+    func actionsStackUnlessThatWouldCoverTheSelection(scale: CGFloat) throws {
+        let k = Int(scale)
+        let selection = IRect(100 * k, 75 * k, 200 * k, 150 * k)
+        for height in [300, 480] {
+            let screen = IRect(0, 0, 400 * k, height * k)
+            let buttons = Toolbar.layout(selection: selection, screen: screen, scale: scale)
+            let frame = try #require(Toolbar.panel(of: buttons, scale: scale))
+            #expect(frame.intersect(selection).isEmpty)
+            #expect(frame.intersect(screen) == frame)
+            #expect(Set(buttons.map { $0.frame.y }).count == (height == 300 ? 1 : 2))
+            #expect(buttons.map(\.button) == Toolbar.groups.flatMap { $0 })
+            for (i, button) in buttons.enumerated() {
+                #expect(buttons.dropFirst(i + 1).allSatisfy { button.frame.intersect($0.frame).isEmpty })
+            }
+        }
+    }
+
     @Test func chipsNameTheButtonAndTheGestureThatDoesTheSame() {
         #expect(Toolbar.Button.tool(.pen).chip == "Pen · scroll for size")
         #expect(Toolbar.Button.copy.chip == "Copy · or double-click")

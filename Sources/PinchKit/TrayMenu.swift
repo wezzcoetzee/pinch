@@ -63,6 +63,18 @@ final class TrayMenu: NSObject, NSMenuDelegate {
     func sync() {
         let state = state()
         for (action, item) in items {
+            let symbol = switch action {
+            case .capture: "viewfinder"
+            case .captureScreen: "display"
+            case .pinClipboard: "pin.fill"
+            case .restorePin: "arrow.uturn.backward"
+            case .togglePins: state.pinsHidden ? "eye" : "eye.slash"
+            case .closeAllPins: "xmark.rectangle.on.rectangle"
+            case .setUp: "wand.and.stars"
+            case .settings: "gearshape"
+            case .quit: "power"
+            }
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             item.title = Self.title(for: action, in: state)
             switch action {
             case .restorePin: item.isEnabled = state.canRestore

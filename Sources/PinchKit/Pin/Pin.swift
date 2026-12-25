@@ -62,6 +62,16 @@ public enum PinCommand: Equatable, Sendable {
             let item = NSMenuItem(
                 title: command.label(locked: locked, dimmed: dimmed), action: action,
                 keyEquivalent: accelerator?.key ?? "")
+            let symbol = switch command {
+            case .copy: "doc.on.doc"
+            case .copyText: "text.viewfinder"
+            case .save: "square.and.arrow.down"
+            case .rotate: "rotate.right"
+            case .toggleLock: locked ? "lock.open" : "lock"
+            case .actualSize: "1.magnifyingglass"
+            case .close: "xmark"
+            }
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             item.keyEquivalentModifierMask = accelerator?.modifiers ?? []
             item.target = target
             item.representedObject = CommandBox(command)

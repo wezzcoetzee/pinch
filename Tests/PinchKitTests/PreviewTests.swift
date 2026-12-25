@@ -40,7 +40,7 @@ private func color(_ image: CGImage, _ x: Int, _ y: Int) throws -> UInt32 {
         // The pointer is over the browser, whose top edge is at y = 60: the accent line sits
         // just outside it, over a dark one.
         #expect(try color(image, 400, 59) == Chrome.accent)
-        #expect(try color(image, 400, 58) == Chrome.panel)
+        #expect(try color(image, 400, 58) == Chrome.panelEdge)
     }
 
     @Test func theLoupeStaysOnTheScreen() {

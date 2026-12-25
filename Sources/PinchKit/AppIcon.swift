@@ -3,8 +3,6 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// The app icon: Pinch's mark in white on a blue rounded square, on Apple's icon grid
-/// (the body fills 80% of the canvas). Only `scripts/icon.sh` renders it, into `AppIcon.icns`.
 public enum AppIcon {
     /// The iconset files `iconutil` expects: points and scale, so 16, 16@2x ... 512@2x.
     public static let iconsetFiles: [(name: String, pixels: Int)] = [16, 32, 128, 256, 512].flatMap { points in
@@ -22,31 +20,33 @@ public enum AppIcon {
 
         let body = CGRect(x: size * 0.1, y: size * 0.1, width: size * 0.8, height: size * 0.8)
         let radius = body.width * 0.225
-        context.saveGState()
+        context.setFillColor(Theme.panelEdge)
         context.addPath(CGPath(roundedRect: body, cornerWidth: radius, cornerHeight: radius, transform: nil))
-        context.clip()
-        let colors = [rgb(58, 160, 255), rgb(10, 95, 214)] as CFArray
-        if let gradient = CGGradient(colorsSpace: colorSpace, colors: colors, locations: [0, 1]) {
-            context.drawLinearGradient(
-                gradient, start: CGPoint(x: body.minX, y: body.minY),
-                end: CGPoint(x: body.maxX, y: body.maxY), options: [])
-        }
-        context.restoreGState()
+        context.fillPath()
+        let edge = max(1, size * 0.035)
+        context.setFillColor(Theme.accent)
+        context.addPath(CGPath(roundedRect: body.insetBy(dx: edge, dy: edge), cornerWidth: radius - edge,
+                               cornerHeight: radius - edge, transform: nil))
+        context.fillPath()
 
         let span = body.width * 0.56
         let origin = size / 2 - span / 2
-        drawMark(in: context, area: CGRect(x: origin, y: origin, width: span, height: span), color: rgb(255, 255, 255))
+        drawMark(in: context, area: CGRect(x: origin, y: origin, width: span, height: span), color: Theme.panelEdge)
     }
 
-    /// PNG bytes of the icon at `pixels` x `pixels`.
-    static func png(pixels: Int) -> Data? {
+    /// The icon at `pixels` x `pixels`.
+    static func image(pixels: Int) -> CGImage? {
         guard let context = CGContext(
             data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
             space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return nil }
         draw(in: context, size: CGFloat(pixels))
+        return context.makeImage()
+    }
+
+    static func png(pixels: Int) -> Data? {
         let data = NSMutableData()
-        guard let image = context.makeImage(),
+        guard let image = image(pixels: pixels),
               let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)
         else { return nil }
         CGImageDestinationAddImage(destination, image, nil)
@@ -83,8 +83,4 @@ public enum AppIcon {
     }
 
     private static let colorSpace = CGColorSpaceCreateDeviceRGB()
-
-    private static func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> CGColor {
-        CGColor(red: r / 255, green: g / 255, blue: b / 255, alpha: 1)
-    }
 }
