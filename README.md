@@ -22,7 +22,7 @@ A lightweight macOS menu bar app for capturing the screen, marking it up and pin
 - **Your shortcuts:** record any shortcut in Settings, which warns when another app holds one. They're kept in a small TOML file you can also edit by hand
 - **Light:** plain AppKit and Core Animation, with no web view and no dependencies. Nothing animates while idle, and screenshots are freed as soon as a capture closes
 
-The [guide](docs/guide.md) covers every key, the pins, the menu, Settings, the config file and how it is built.
+The [guide](docs/guide.md) covers every key, the pins, the menu, Settings, the config file and how it is built. [ARCHITECTURE.md](ARCHITECTURE.md) covers how the parts fit together.
 
 ## Install
 
