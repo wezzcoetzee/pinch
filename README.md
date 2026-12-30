@@ -64,7 +64,7 @@ Build through `bundle.sh` rather than `swift run`: it stamps the real SDK versio
 
 ## Release
 
-`./scripts/release.sh 0.2.0` builds `dist/Pinch-0.2.0.dmg` and `.zip`. Pushing a `v*` tag runs it in CI and attaches both to a GitHub release. CI runs `swift test` on every pull request.
+`./scripts/release.sh 0.2.0` builds `dist/Pinch-0.2.0.dmg` and `.zip`. Pushing a `v*` tag runs it in CI and attaches both to a GitHub release. CI runs `swift test` on pull requests, but skips it when every changed file is one the [shared workflow](https://github.com/wezzcoetzee/.github/blob/main/.github/workflows/macos-ci.yml) ignores, such as Markdown or `docs/`.
 
 ## Not built yet
 
