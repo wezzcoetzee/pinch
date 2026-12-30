@@ -135,7 +135,7 @@ A shortcut is modifiers joined with `+`, then one key, in any case:
 - Modifiers: `ctrl` (`control`), `shift`, `alt` (`option`), `cmd` (`command`, `super`).
 - Keys: letters (`P`, `KeyP`), digits (`1`, `Digit1`, `Numpad1`), `F1` to `F20`, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown`, the arrows (`ArrowUp`, `Up`, …), punctuation (`Backquote` or `` ` ``, `Minus` or `-`, `Equal`, `Comma`, `Period`, `Slash`, `Semicolon`, `Quote`, `Backslash`, `BracketLeft`, `BracketRight`) and the numpad keys (`NumpadAdd`, `NumpadEnter`, …).
 
-A shortcut another app holds shows in orange in Settings. An unknown action or an unreadable shortcut is skipped, its default kept, and the details go to stderr.
+A shortcut another app holds shows in orange in Settings. An unknown action is skipped. An unreadable shortcut leaves its action with no shortcut, not even the default. The details go to stderr.
 
 ## How it stays light
 
